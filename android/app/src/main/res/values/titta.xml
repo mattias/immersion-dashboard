@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortsBeskrivning">Counts Japanese Shorts. Reads the title, channel and playing time of the Short on the screen, only in the YouTube app. Titles and channels that are not Japanese never leave the phone.</string>
+</resources>

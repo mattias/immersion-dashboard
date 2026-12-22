@@ -226,6 +226,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Optional: YouTube tells nothing about Shorts through its media session. Off until the user turns it on. -->
+        <service android:name=".titta.ShortsTjanst"
+            android:label="旅の記録 · YouTube Shorts"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/shorts" />
+        </service>
+
         <!-- Uploads Listening Practice's statistics now and then, once the user has allowed reading them. -->
         <service android:name=".titta.LyssnaJobb"
             android:permission="android.permission.BIND_JOB_SERVICE"

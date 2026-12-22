@@ -388,7 +388,7 @@ async function telefonDel() {
     if (r) rader.push(`<li><span>${esc(k.namn)}</span><span class="liten">${klockslag(r.tid)}</span></li>`);
   }
   return `${ANDROID ? `<h3>この端末 <small>Counted on this phone</small></h3>
-    <div class="kalla"><p class="liten">The 旅の記録 app counts Japanese video while it plays in YouTube, Netflix and Twitch, and can read your listening from Listening Practice.</p>
+    <div class="kalla"><p class="liten">The 旅の記録 app counts Japanese video while it plays in YouTube, Netflix and Twitch. YouTube Shorts and your listening in Listening Practice can be turned on in Watching.</p>
     <div class="valrad">${appLank('watching', 'Open Watching')}<a class="liten" href="${SLAPP}" target="_blank" rel="noopener">Get the app</a></div></div>` : ''}
     ${rader.length ? `<details><summary>When each source was last read</summary><ul class="last">${rader.join('')}</ul><p class="liten">You choose sources in the Windows app.</p></details>` : ''}`;
 }

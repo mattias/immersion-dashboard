@@ -180,7 +180,9 @@ public class TittaAktivitet extends Activity {
 
         rubrik("Japanese video on this phone");
         if (atkomst) {
-            text(Regler.minuterIdag(l.kopia()[0], l.kopia()[1], Logg.idag()) + " min today", 28, TEXT);
+            JSONObject[] k = l.kopia();
+            long min = Regler.minuterIdag(k[0], k[1], Logg.idag());
+            text(min == 0 && Regler.nagotIdag(k[0], k[1], Logg.idag()) ? "Under a minute today" : min + " min today", 28, TEXT);
             text("Counted while YouTube, YouTube Music, Netflix or Twitch plays.", 13, DOV);
         } else {
             text("Allow notification access", 17, TEXT);
@@ -204,6 +206,7 @@ public class TittaAktivitet extends Activity {
             if (senast > 0) knapp("Try the upload again", v -> ladda());
         }
 
+        shorts();
         lyssna(l);
 
         // Shorts bring a new channel every few seconds, so channels under a minute are folded away.
@@ -238,6 +241,20 @@ public class TittaAktivitet extends Activity {
                 d.dismiss();
                 rita();
             }).setNegativeButton("Cancel", null).show();
+    }
+
+    /** Shorts: optional, through Android's accessibility settings, since YouTube tells nothing about them otherwise. */
+    private void shorts() {
+        rubrik("YouTube Shorts (optional)");
+        if (ShortsTjanst.pa(this)) {
+            text("✓ On", 14, OK);
+            text("Counts a Short when its title is Japanese. For a channel with other titles, choose Japanese in the list below.", 13, DOV);
+            return;
+        }
+        text("YouTube does not tell other apps which Short is playing. With an accessibility service this app can read the title, channel and playing time on the screen, only in YouTube. What is not Japanese never leaves the phone.", 14, DOV);
+        knapp("Open accessibility settings", v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        text("Turn on 旅の記録 · YouTube Shorts there." + (Build.VERSION.SDK_INT >= 33 ? " Is it greyed out? Open App info, tap ⋮, choose Allow restricted settings and try again." : ""), 13, DOV);
+        if (Build.VERSION.SDK_INT >= 33) knapp("Open App info", v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))));
     }
 
     /** Listening Practice: optional. The dashboard reads its statistics once the user allows it, and uploads them like the rest. */

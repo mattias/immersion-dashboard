@@ -30,6 +30,8 @@ public class TittaTjanst extends NotificationListenerService {
     static final Set<String> APPAR = new HashSet<>(Arrays.asList(Regler.YOUTUBE, Regler.YTMUSIC, Regler.NETFLIX, Regler.TWITCH));
     // Listening Practice counts its own time. Here it only tells when there is something new to upload.
     private static final String OVNING = "dev.lovkvist.listening";
+    /** An ordinary YouTube video plays, so ShortsTjanst does not count too. */
+    static volatile boolean youtubeSpelar;
     private static final long TICK = 10_000, MAX_STEG = 30_000, UPPLADDNING = 5 * 60_000, MIN_MELLAN = 60_000;
 
     private static final class Spel {
@@ -66,6 +68,7 @@ public class TittaTjanst extends NotificationListenerService {
         if (msm != null) msm.removeOnActiveSessionsChangedListener(lyssnare);
         for (Spel s : spel.values()) s.c.unregisterCallback(s.cb);
         spel.clear();
+        youtubeSpelar = false;
         h.removeCallbacks(tick);
         Logg.av(this).spara();
         ladda();
@@ -99,7 +102,7 @@ public class TittaTjanst extends NotificationListenerService {
     private void rakna() {
         h.removeCallbacks(tick);
         long nu = SystemClock.elapsedRealtime();
-        boolean aktiv = power != null && power.isInteractive(), spelar = false, ovar = false;
+        boolean aktiv = power != null && power.isInteractive(), spelar = false, ovar = false, youtube = false;
         Logg logg = Logg.av(this);
         for (Spel s : spel.values()) {
             if (OVNING.equals(s.c.getPackageName())) {
@@ -116,7 +119,9 @@ public class TittaTjanst extends NotificationListenerService {
             boolean p = st != null && st.getState() == PlaybackState.STATE_PLAYING && st.getPlaybackSpeed() > 0;
             s.fran = p ? nu : 0;
             spelar |= p;
+            youtube |= p && s.info != null && Regler.YOUTUBE.equals(s.c.getPackageName());
         }
+        youtubeSpelar = youtube;
         if (spelar) h.postDelayed(tick, TICK);
         if ((spelade && !spelar) || (spelar && nu - senastUpp > UPPLADDNING)) {
             logg.spara();

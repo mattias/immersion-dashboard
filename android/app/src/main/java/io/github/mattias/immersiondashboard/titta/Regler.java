@@ -26,8 +26,10 @@ public final class Regler {
     /** What one media session shows right now. kanal is what a choice is remembered for: the channel, or the show on Netflix. */
     public static final class Info {
         public final String sajt, id, serie, titel, kanal;
-        Info(String sajt, String id, String serie, String titel, String kanal) {
-            this.sajt = sajt; this.id = id; this.serie = serie; this.titel = titel; this.kanal = kanal;
+        public final boolean kort; // A YouTube Short.
+        Info(String sajt, String id, String serie, String titel, String kanal) { this(sajt, id, serie, titel, kanal, false); }
+        Info(String sajt, String id, String serie, String titel, String kanal, boolean kort) {
+            this.sajt = sajt; this.id = id; this.serie = serie; this.titel = titel; this.kanal = kanal; this.kort = kort;
         }
     }
 
@@ -57,10 +59,33 @@ public final class Regler {
         }
     }
 
+    /** A Short, from the title and channel on the screen. There is no video id to read there. */
+    public static Info kort(String titel, String kanal) {
+        titel = rent(titel); kanal = rent(kanal);
+        if (titel == null || kanal == null) return null;
+        return new Info("youtube", "short " + kanal + " " + titel, kanal, titel, kanal, true);
+    }
+
     // Hiragana, katakana, kanji and half-width katakana.
     private static final Pattern JAPANSKA = Pattern.compile("[\\u3040-\\u30ff\\u3400-\\u4dbf\\u4e00-\\u9fff\\uff66-\\uff9f]");
     public static boolean harJapanska(String s) {
         return s != null && JAPANSKA.matcher(s).find();
+    }
+
+    private static final Pattern KANA = Pattern.compile("[\\u3040-\\u30ff\\uff66-\\uff9f]");
+    /**
+     * Shorts come from anywhere, so kanji alone (it can be Chinese) or a Japanese word in another language's title is not enough:
+     * kana, and more Japanese characters than Latin letters, hashtags left out.
+     */
+    static boolean japanskTitel(String titel) {
+        String s = titel == null ? "" : titel.replaceAll("[#＃]\\S+", "");
+        int ja = 0, latin = 0;
+        for (int n = 0; n < s.length(); n++) {
+            char c = s.charAt(n);
+            if (c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z') latin++;
+            else if (harJapanska(String.valueOf(c))) ja++;
+        }
+        return KANA.matcher(s).find() && ja > latin;
     }
 
     public static String valNyckel(String sajt, String kanal) {
@@ -73,6 +98,7 @@ public final class Regler {
      */
     public static Boolean auto(Info i) {
         if (i.sajt.equals("netflix")) return null;
+        if (i.kort) return japanskTitel(i.titel) || KANA.matcher(i.kanal).find() ? Boolean.TRUE : null;
         return harJapanska(i.titel) || harJapanska(i.kanal) ? Boolean.TRUE : null;
     }
 
@@ -98,6 +124,7 @@ public final class Regler {
         if (i.serie != null) p.put("serie", i.serie);
         if (i.titel != null) p.put("titel", i.titel);
         if (i.kanal != null) p.put("kanal", i.kanal);
+        if (i.kort) p.put("short", true);
         Boolean a = auto(i);
         p.put("auto", a == null ? JSONObject.NULL : a);
         return p;
@@ -136,15 +163,25 @@ public final class Regler {
         return Math.round(sek / 60);
     }
 
+    /** Whether any Japanese has been counted on one day, also when it rounds to 0 minutes. */
+    public static boolean nagotIdag(JSONObject poster, JSONObject val, String dag) {
+        for (Iterator<String> it = poster.keys(); it.hasNext(); ) {
+            JSONObject p = poster.optJSONObject(it.next());
+            if (p != null && dag.equals(p.optString("dag")) && Boolean.TRUE.equals(arJapansk(p, val)) && p.optDouble("sek") >= 1) return true;
+        }
+        return false;
+    }
+
     private static double tiondel(double x) { return Math.round(x * 10) / 10.0; }
 
     /** An entry as Immersion Web writes it, so the dashboard reads both files the same way. */
     static JSONObject ut(JSONObject p) throws JSONException {
         String serie = p.optString("serie", null), titel = p.optString("titel", null);
-        return new JSONObject().put("date", p.getString("dag")).put("site", p.getString("sajt")).put("id", p.getString("id"))
+        JSONObject ut = new JSONObject().put("date", p.getString("dag")).put("site", p.getString("sajt")).put("id", p.getString("id"))
             .put("series", serie != null ? serie : titel != null ? titel : sajtNamn(p.getString("sajt")))
             .put("title", titel == null ? JSONObject.NULL : titel).put("episode", JSONObject.NULL)
             .put("seconds", tiondel(p.optDouble("sek"))).put("active", tiondel(p.optDouble("aktiv"))).put("chars", 0);
+        return p.optBoolean("short") ? ut.put("short", true) : ut;
     }
 
     /**

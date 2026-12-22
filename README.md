@@ -147,6 +147,10 @@ column, an `hours` (or `timmar`) column and optionally `score`, `bedtime` and `w
   the channel, artist or podcast has kana or kanji. Twitch gives only the
   channel name and Netflix only the episode, in the app's display language, so those count once
   you mark them as Japanese in Watching.
+- YouTube Shorts on the phone are optional, since YouTube does not tell other apps which Short plays. If you turn on the
+  accessibility service **旅の記録 · YouTube Shorts**, the app reads the title, channel and playing time of the Short on the
+  screen, only in the YouTube app. A Short counts when its title has kana and is mostly Japanese, or its channel's handle has kana,
+  or you have marked the channel as Japanese. Paused time does not count. Only the Japanese ones are uploaded.
 - Listening Practice is read only if you use it and allow it. In the Android app's Watching screen
   Android asks once whether the dashboard may read your Listening Practice statistics. Without that nothing is read,
   and Listening Practice itself never sends anything: it only offers a read-only content provider, see its
