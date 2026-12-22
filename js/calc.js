@@ -261,6 +261,8 @@ export function webbResultat(...texter) {
     korta.get(kk).s += s.s;
   }
   const r = nyttResultat();
+  // One Short can be 15 seconds. A day with only that still shows, as half a minute.
+  for (const s of serier.values()) if (s.titel === 'YouTube Shorts' && s.s >= 5) s.s = Math.max(30, s.s);
   for (const s of [...serier.values(), ...korta.values()]) r.lagg(s.dag, 'titta', s.titel, s.s >= 30 ? s.c : 0, s.s / 60, s.kalla, [...s.e]);
   return rent(r);
 }
