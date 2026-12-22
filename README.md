@@ -59,7 +59,7 @@ Windows, use the Windows app.
 | **ttu Ebook Reader, yatsu, Hoshi Reader, Mokuro** | Books and manga | The folders these readers sync to Google Drive, through Google Drive for desktop |
 | **Mokuro without Google Drive** | Manga read on reader.mokuro.app | A `mokuro-volumes.json` file, see below |
 | **immersion-mpv** | Anime and video watched in mpv | `%APPDATA%\immersion-mpv` |
-| **Netflix, YouTube and Twitch** | Japanese video on Netflix, YouTube and Twitch | The [Immersion Web](https://github.com/mattias/immersion-web) browser extension, and **Watching** in the Android app for the YouTube, YouTube Music, Netflix and Twitch apps, both through the app folder in your Google Drive |
+| **Netflix, YouTube and Twitch** | Japanese video on Netflix, YouTube and Twitch | The Immersion Web browser extension, and **Watching** in the Android app for the YouTube, YouTube Music, Netflix and Twitch apps, both through the app folder in your Google Drive |
 | **Listening Practice** | Japanese listening time from the [Listening Practice](https://github.com/mattias/anki-listening-practice) Android app, per kind of source (Anki cards, videos, songs, sound training) | **Listening Practice** in the Android app: you allow it once, and it uploads the numbers through the app folder in your Google Drive. Optional, and Listening Practice works the same without it |
 | **Piyo** | Practice with Piyo, the practice partner in Surasura: minutes per day and kind (conversation, reading, vocabulary, writing, listening, reviews) | `Documents\Surasura\User Files\ja\practice` |
 | **Garmin Connect** | Sleep: hours and score per night | Signing in to Garmin Connect, Windows app only |

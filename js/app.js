@@ -333,7 +333,7 @@ async function kallDetalj(k) {
   } else if (k.id === 'lyssna') {
     val = '<p class="liten">On your phone, open Watching in the 旅の記録 Android app and allow it to read Listening Practice. Your Japanese listening then reaches the dashboard through your own Google Drive.</p>';
   } else if (k.id === 'webb') {
-    val = `<p class="liten"><b>On a computer:</b> install <a href="https://github.com/mattias/immersion-web" target="_blank" rel="noopener">Immersion Web</a> in Vivaldi, Chrome or Edge and sign in with Google there.</p>
+    val = `<p class="liten"><b>On a computer:</b> the Immersion Web extension in Vivaldi, Chrome or Edge, signed in with Google. It is not published yet.</p>
       <p class="liten"><b>On an Android phone:</b> open Watching in the 旅の記録 app and allow notification access.</p>
       <p class="liten">Only Japanese video counts, and only while it plays. It reaches the dashboard through your own Google Drive.</p>`;
   } else if (k.id === 'anki' && o.lage === 'connect') {
