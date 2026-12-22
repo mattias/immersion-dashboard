@@ -61,7 +61,8 @@ public class ShortsTjanst extends AccessibilityService {
             // The bar moves without telling, so a fresh copy is asked for.
             if (lage[0] != null && lage[0].refresh() && lage[0].getContentDescription() != null) l = lage[0].getContentDescription().toString();
         }
-        steg(nu, kort ? ShortsRakning.info(texter) : null, l);
+        // Without the bar something covers the Short, such as the comments, and the texts are not its own.
+        steg(nu, l != null ? ShortsRakning.info(texter) : null, l);
         if (kort) h.postDelayed(tick, ShortsRakning.TICK);
     }
 

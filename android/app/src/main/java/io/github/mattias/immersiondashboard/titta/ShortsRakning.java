@@ -63,7 +63,7 @@ final class ShortsRakning {
      */
     double steg(long tid, Regler.Info info, String lage) {
         List<String> t = tal(lage);
-        // The comments cover the title while the same Short goes on.
+        // The title is out of sight for a moment while the same Short goes on.
         if (info == null && nu != null && !t.isEmpty() && langd(t).equals(langd(tal))) info = nu;
         long dt = tid - fran;
         double sek = 0;

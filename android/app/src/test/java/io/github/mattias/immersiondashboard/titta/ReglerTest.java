@@ -73,7 +73,7 @@ public class ReglerTest {
         Regler.Info a = Regler.kort("ねこ", "@a"), b = Regler.kort("いぬ", "@b");
         assertEquals(0, r.steg(1000, a, "0 min 0 s av 0 min 42 s"), 0);
         assertEquals(3, r.steg(4000, a, "0 min 3 s av 0 min 42 s"), 0);
-        // Asked again within the same second, then the comments cover the title.
+        // Asked again within the same second, then the title is out of sight.
         assertEquals(0, r.steg(4300, a, "0 min 3 s av 0 min 42 s"), 0);
         assertEquals(3, r.steg(7000, null, "0 min 6 s av 0 min 42 s"), 0);
         // Paused for a while, then playing again.
