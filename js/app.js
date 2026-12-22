@@ -137,6 +137,9 @@ function las(k, p) {
 }
 
 // fraga: the user clicked, so the browser may ask for permission and Google may ask to sign in.
+// With sync on, what the phone and the browser extension put in Drive comes along without a tick of its own.
+const medDrive = k => k.typ === 'drive' && molnFinns() && S.moln.pa;
+
 async function synka(fraga) {
   if (synkar) return;
   synkar = true;
@@ -148,8 +151,8 @@ async function synka(fraga) {
   // Immersion Web is read from Drive even when the dashboard's own copy is not synced.
   const behoverToken = !APP && moln.finns && (medMoln || S.kallor.webb.pa || S.kallor.lyssna.pa || S.kallor.rubi.pa);
   const webbToken = behoverToken && (fraga || moln.harToken()) ? moln.begarToken().catch(e => e) : null;
-  // A phone has no ticks: with sync on it reads what the other apps put in Drive, and says nothing when there is none.
-  const sjalv = k => MOBIL && medMoln && k.typ === 'drive' && !S.kallor[k.id].pa;
+  // Without a tick nothing is said when there is no such file.
+  const sjalv = k => medDrive(k) && !S.kallor[k.id].pa;
   const fel = [];
   let lastes = 0, vantar = false;
   fragaNu = fraga;
@@ -356,6 +359,13 @@ async function kallDetalj(k) {
 // Rows the user has opened or closed. A row with something left to do opens by itself.
 const oppna = new Map();
 async function kallKort(k) {
+  if (medDrive(k)) {
+    const r = await hamta('resultat:' + k.id), st = status[k.id];
+    const [klass, text] = st?.fel && S.kallor[k.id].pa ? ['fel', st.fel] : r ? ['ok', `✓ Read ${klockslag(r.tid)}, comes with Google Drive`] : ['', `${k.text} Comes with Google Drive.`];
+    const oppen = !!oppna.get(k.id);
+    return `<div class="kalla pa"><div class="kallrad"><label><input type="checkbox" checked disabled><b>${esc(k.namn)}</b><span class="liten ${klass && 'status ' + klass}">${esc(text)}</span></label>
+      <button type="button" class="fall" data-oppna="${k.id}" aria-expanded="${oppen}" aria-label="Set up ${esc(k.namn)}">Set up</button></div>${oppen ? `<div class="detalj">${await kallDetalj(k)}</div>` : ''}</div>`;
+  }
   const pa = S.kallor[k.id].pa, [klass, text] = pa ? await kallStatus(k) : ['', ''];
   const oppen = pa && (oppna.get(k.id) ?? klass === 'gor');
   return `<div class="kalla ${pa ? 'pa' : ''}"><div class="kallrad"><label><input type="checkbox" data-pa="${k.id}" ${pa ? 'checked' : ''}><b>${esc(k.namn)}</b><span class="liten ${klass && 'status ' + klass}">${esc(text || k.text)}</span></label>
@@ -389,7 +399,7 @@ const SIDOR = ['about', 'privacy', 'terms'].map((s, i) => `<a href="${SIDA}${s}.
 async function molnKort() {
   if (!molnFinns()) return '';
   const inloggad = APP ? await invoke('google_inloggad') : moln.harToken();
-  const text = APP ? 'Puts a copy in a hidden app folder in your own Google Drive, so your phone can show it.'
+  const text = APP ? 'Your phone shows what this computer read, and this computer fetches what your phone counted. Through a hidden app folder in your own Google Drive.'
     : 'Shows what your computer read, from a hidden app folder in your own Google Drive.';
   const [klass, rad] = !S.moln.pa ? ['', text] : status.moln?.fel ? ['fel', status.moln.fel] : S.moln.senast ? ['ok', `✓ Synced ${klockslag(S.moln.senast)}`] : ['', inloggad ? 'Signed in' : `${text} You sign in with Google at the first sync.`];
   return `<h3>同期 <small>Sync between devices</small></h3>

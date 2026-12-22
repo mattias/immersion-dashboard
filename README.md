@@ -135,6 +135,8 @@ column, an `hours` (or `timmar`) column and optionally `score`, `bedtime` and `w
 - Sync between devices uses the `drive.appdata` permission: one file in a hidden folder that
   only this app can see. The Immersion Web extension puts its own file, `immersion-web.json`, in
   the same folder, and the Android app puts `immersion-phone.json` and `immersion-listening.json` there. The dashboard reads them.
+  One sync is enough: the phone uploads by itself after you watch or listen (within a minute or so, or when it has a
+  network again), and the next sync on the computer fetches it, without ticking those sources.
 - It also asks for `drive.file`, which only reaches files this project's own apps created: here
   `rubi-history.csv`, which Rubi Drive Sync keeps in My Drive, because Google lets a console sign in
   with a code only for that permission. It cannot see anything else in your Drive.
@@ -145,12 +147,12 @@ column, an `hours` (or `timmar`) column and optionally `score`, `bedtime` and `w
   the channel, artist or podcast has kana or kanji. Twitch gives only the
   channel name and Netflix only the episode, in the app's display language, so those count once
   you mark them as Japanese in Watching.
-- Listening Practice is read only if you use it and allow it. In the Android app's Watching screen, section 4,
+- Listening Practice is read only if you use it and allow it. In the Android app's Watching screen
   Android asks once whether the dashboard may read your Listening Practice statistics. Without that nothing is read,
   and Listening Practice itself never sends anything: it only offers a read-only content provider, see its
   [statistics page](https://github.com/mattias/anki-listening-practice/blob/main/docs/statistics.md). Only the
   numbers per day, language and kind (listening time, sentences) are uploaded, and only the Japanese ones are shown.
-  The upload runs when the screen is opened and every six hours after that. You can take the permission back in
+  The upload runs a moment after you stop playing something and every hour. You can take the permission back in
   Android's app settings.
 - Settings → Your data → **Export JSON** saves everything the dashboard has read, and
   **Import JSON** brings it into another device. **Erase everything** removes all data,

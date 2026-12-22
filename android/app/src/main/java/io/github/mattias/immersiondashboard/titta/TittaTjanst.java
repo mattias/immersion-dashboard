@@ -28,6 +28,8 @@ import java.util.concurrent.Executors;
  */
 public class TittaTjanst extends NotificationListenerService {
     static final Set<String> APPAR = new HashSet<>(Arrays.asList(Regler.YOUTUBE, Regler.YTMUSIC, Regler.NETFLIX, Regler.TWITCH));
+    // Listening Practice counts its own time. Here it only tells when there is something new to upload.
+    private static final String OVNING = "dev.lovkvist.listening";
     private static final long TICK = 10_000, MAX_STEG = 30_000, UPPLADDNING = 5 * 60_000, MIN_MELLAN = 60_000;
 
     private static final class Spel {
@@ -43,7 +45,7 @@ public class TittaTjanst extends NotificationListenerService {
     private final ExecutorService bakgrund = Executors.newSingleThreadExecutor();
     private MediaSessionManager msm;
     private PowerManager power;
-    private boolean spelade;
+    private boolean spelade, ovade;
     private long senastUpp;
     private final Runnable tick = this::rakna;
     private final MediaSessionManager.OnActiveSessionsChangedListener lyssnare = this::sessioner;
@@ -55,6 +57,8 @@ public class TittaTjanst extends NotificationListenerService {
         msm.addOnActiveSessionsChangedListener(lyssnare, jag, h);
         sessioner(msm.getActiveSessions(jag));
         Uppdatering.kolla(this, null);
+        LyssnaJobb.planera(this);
+        if (Logg.av(this).drive.optBoolean("osynkat")) LyssnaJobb.snart(this);
     }
 
     @Override public void onListenerDisconnected() {
@@ -71,7 +75,7 @@ public class TittaTjanst extends NotificationListenerService {
         rakna();
         Set<MediaSession.Token> nu = new HashSet<>();
         for (MediaController c : lista == null ? new ArrayList<MediaController>() : lista) {
-            if (!APPAR.contains(c.getPackageName())) continue;
+            if (!APPAR.contains(c.getPackageName()) && !OVNING.equals(c.getPackageName())) continue;
             nu.add(c.getSessionToken());
             if (spel.containsKey(c.getSessionToken())) continue;
             final Spel s = new Spel(c);
@@ -95,9 +99,14 @@ public class TittaTjanst extends NotificationListenerService {
     private void rakna() {
         h.removeCallbacks(tick);
         long nu = SystemClock.elapsedRealtime();
-        boolean aktiv = power != null && power.isInteractive(), spelar = false;
+        boolean aktiv = power != null && power.isInteractive(), spelar = false, ovar = false;
         Logg logg = Logg.av(this);
         for (Spel s : spel.values()) {
+            if (OVNING.equals(s.c.getPackageName())) {
+                PlaybackState o = s.c.getPlaybackState();
+                ovar |= o != null && o.getState() == PlaybackState.STATE_PLAYING;
+                continue;
+            }
             if (s.fran > 0 && s.info != null) {
                 double sek = Math.min(nu - s.fran, MAX_STEG) / 1000.0;
                 logg.lagg(s.info, sek, aktiv ? sek : 0);
@@ -113,7 +122,10 @@ public class TittaTjanst extends NotificationListenerService {
             logg.spara();
             if (nu - senastUpp > MIN_MELLAN) { senastUpp = nu; ladda(); }
         }
+        // The last minutes, also when an upload was just made or there was no network.
+        if ((spelade && !spelar) || (ovade && !ovar)) LyssnaJobb.snart(this);
         spelade = spelar;
+        ovade = ovar;
     }
 
     private void ladda() {

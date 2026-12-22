@@ -12,12 +12,14 @@ import android.content.IntentFilter;
 import android.content.IntentSender;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.text.format.DateUtils;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -54,6 +56,11 @@ public class TittaAktivitet extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (getActionBar() != null) {
+            getActionBar().setBackgroundDrawable(new ColorDrawable(SIDA));
+            getActionBar().setElevation(0);
+        }
+        getWindow().getDecorView().setBackgroundColor(SIDA);
         lista = new LinearLayout(this);
         lista.setOrientation(LinearLayout.VERTICAL);
         int p = dp(16);
@@ -80,7 +87,9 @@ public class TittaAktivitet extends Activity {
         Uppdatering.kolla(this, () -> runOnUiThread(this::rita));
         rita();
         // Already allowed: keep the schedule, and bring the upload up to date when the screen is opened.
+        LyssnaJobb.planera(this);
         if (Lyssna.installerad(this) && Lyssna.tillat(this)) laddaLyssna();
+        if (Logg.av(this).drive.optBoolean("osynkat") && Logg.av(this).drive.optLong("senast") > 0) ladda();
     }
 
     private int dp(int x) { return Math.round(x * getResources().getDisplayMetrics().density); }
@@ -129,7 +138,16 @@ public class TittaAktivitet extends Activity {
         k.setText(t);
         k.setAllCaps(false);
         k.setOnClickListener(l);
-        kort.addView(k);
+        k.setTextColor(TEXT);
+        k.setStateListAnimator(null);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0x26DCC08A);
+        g.setCornerRadius(dp(24));
+        g.setStroke(dp(1), 0x73DEBE78);
+        k.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40DCC08A), g, null));
+        LinearLayout.LayoutParams m = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46));
+        m.setMargins(0, dp(8), 0, dp(6));
+        kort.addView(k, m);
     }
 
     private boolean harAtkomst() {
@@ -137,7 +155,11 @@ public class TittaAktivitet extends Activity {
         return s != null && s.contains(new ComponentName(this, TittaTjanst.class).flattenToString());
     }
 
-    private static CharSequence sedan(long t) { return DateUtils.getRelativeTimeSpanString(t); }
+    /** In English, like the rest of the screen, whatever language the phone has. */
+    private static String sedan(long t) {
+        long min = (System.currentTimeMillis() - t) / 60_000;
+        return min < 1 ? "just now" : min < 60 ? min + " min ago" : min < 48 * 60 ? min / 60 + " h ago" : min / (24 * 60) + " days ago";
+    }
 
     private void rita() {
         lista.removeAllViews();
@@ -173,7 +195,8 @@ public class TittaAktivitet extends Activity {
         rubrik("Google Drive");
         if (ansluten) {
             text("✓ Uploaded " + sedan(senast), 14, OK);
-            knapp("Upload now", v -> ladda());
+            text("Happens by itself after you watch or listen, so a sync on the computer is enough.", 13, DOV);
+            knapp("Upload now", v -> { ladda(); if (Lyssna.installerad(this) && Lyssna.tillat(this)) laddaLyssna(); });
         } else {
             text(fel.isEmpty() ? "Connect once, and what this phone counts shows up in the dashboard at its next sync." : fel, 14, fel.isEmpty() ? DOV : FEL);
             if (senast > 0) text("Last upload " + sedan(senast), 13, DOV);
@@ -236,7 +259,7 @@ public class TittaAktivitet extends Activity {
         String fel = l.drive.optString("lfel");
         if (!fel.isEmpty()) text(fel, 14, FEL);
         else text(senast > 0 ? "✓ Uploaded " + sedan(senast) : "✓ Allowed", 14, OK);
-        knapp("Upload now", v -> laddaLyssna());
+        if (!fel.isEmpty()) knapp("Try again", v -> laddaLyssna());
     }
 
     @Override public void onRequestPermissionsResult(int kod, String[] rattigheter, int[] resultat) {
