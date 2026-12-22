@@ -12,9 +12,10 @@ import { datum } from './calc.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const SYS = /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : /Win/.test(navigator.platform) ? 'win' : 'linux';
-const MAPPAR = APP || 'showDirectoryPicker' in window;
 const ANDROID = !APP && /Android/.test(navigator.userAgent);
-const MOBIL = !MAPPAR && /Android|iPhone|iPad|Mobile/.test(navigator.userAgent);
+const MOBIL = !APP && /Android|iPhone|iPad|Mobile/.test(navigator.userAgent);
+// Browsers on Android can open folders too, but the apps the dashboard reads are on the computer.
+const MAPPAR = APP || (!MOBIL && 'showDirectoryPicker' in window);
 
 // The sources in the order they are combined. When two sources have the same title on the same day, the largest entry counts.
 // appdata: browsers may not open this folder on Windows and Mac, only the Windows app can.
@@ -389,7 +390,7 @@ async function telefonDel() {
   return `${ANDROID ? `<h3>この端末 <small>Counted on this phone</small></h3>
     <div class="kalla"><p class="liten">The 旅の記録 app counts Japanese video while it plays in YouTube, Netflix and Twitch, and can read your listening from Listening Practice.</p>
     <div class="valrad">${appLank('watching', 'Open Watching')}<a class="liten" href="${SLAPP}" target="_blank" rel="noopener">Get the app</a></div></div>` : ''}
-    ${rader.length ? `<h3>源 <small>What you see here</small></h3><ul class="last">${rader.join('')}</ul><p class="liten">The time is when each source was last read. Choose sources in the Windows app.</p>` : ''}`;
+    ${rader.length ? `<details><summary>When each source was last read</summary><ul class="last">${rader.join('')}</ul><p class="liten">You choose sources in the Windows app.</p></details>` : ''}`;
 }
 
 // Absolute, so the links also work in the Windows and Android apps.
