@@ -40,6 +40,7 @@ export const STANDARD = {
     mpv: { pa: false },
     webb: { pa: false },
     lyssna: { pa: false },
+    piyo: { pa: false },
     garmin: { pa: false },
     somn: { pa: false }
   },

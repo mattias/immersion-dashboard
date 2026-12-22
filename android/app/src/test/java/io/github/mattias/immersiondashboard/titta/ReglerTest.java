@@ -68,6 +68,17 @@ public class ReglerTest {
         assertEquals(1, Regler.slaIhop(ut, poster, val, "x").getJSONArray("entries").length());
     }
 
+    @Test public void countsTodaysJapaneseMinutes() throws Exception {
+        JSONObject poster = new JSONObject(), val = new JSONObject();
+        Regler.lagg(poster, "2026-12-22", Regler.info(Regler.YOUTUBE, "猫", "a", null, null), 50, 50);
+        Regler.lagg(poster, "2026-12-22", Regler.info(Regler.YOUTUBE, "犬", "b", null, null), 70, 70);
+        Regler.lagg(poster, "2026-12-22", Regler.info(Regler.YOUTUBE, "Cats", "c", null, null), 600, 600);
+        Regler.lagg(poster, "2026-12-21", Regler.info(Regler.YOUTUBE, "鳥", "a", null, null), 600, 600);
+        assertEquals(2, Regler.minuterIdag(poster, val, "2026-12-22"));
+        val.put("youtube:c", true);
+        assertEquals(12, Regler.minuterIdag(poster, val, "2026-12-22"));
+    }
+
     @Test public void keepsUnmarkedEntriesForAMonth() throws Exception {
         JSONObject poster = new JSONObject(), val = new JSONObject();
         Regler.Info en = Regler.info(Regler.TWITCH, "someone", null, null, null), ja = Regler.info(Regler.YOUTUBE, "日本語", "c", null, null);

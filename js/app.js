@@ -1,7 +1,7 @@
 // Ties the app together: settings, where each source is, syncing, setup, export and import.
 // Runs both as the Windows app (reads AppData directly) and as the web app (folder handles, or data synced from the computer).
 import { kombinera } from './calc.js';
-import { lasAnki, lasAnkiConnect, lasGsm, lasLasare, lasMokuro, lasMpv, lasWebb, lasLyssna, lasRubi, lasSomn, Kallfel } from './sources.js';
+import { lasAnki, lasAnkiConnect, lasGsm, lasLasare, lasMokuro, lasMpv, lasWebb, lasLyssna, lasRubi, lasPiyo, lasSomn, Kallfel } from './sources.js';
 import { hamta, spara, radera, installningar, mapp, harBehorighet } from './store.js';
 import { visa, sattBild } from './view.js';
 import { APP, invoke, appMapp, appFil, ankiConnectViaApp } from './plattform.js';
@@ -13,6 +13,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const SYS = /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : /Win/.test(navigator.platform) ? 'win' : 'linux';
 const MAPPAR = APP || 'showDirectoryPicker' in window;
+const ANDROID = !APP && /Android/.test(navigator.userAgent);
 const MOBIL = !MAPPAR && /Android|iPhone|iPad|Mobile/.test(navigator.userAgent);
 
 // The sources in the order they are combined. When two sources have the same title on the same day, the largest entry counts.
@@ -24,16 +25,19 @@ const KALLOR = [
     sokvag: { win: '%APPDATA%\\GameSentenceMiner', mac: '~/.config/GameSentenceMiner', linux: '~/.config/GameSentenceMiner' } },
   { id: 'rubi', namn: 'Rubi for Vita', text: 'Games read on the PS Vita with Rubi.', typ: 'mapp', drive: true,
     hjalp: 'Rubi Drive Sync on the Vita uploads rubi-history.csv to the folder Immersion Dashboard in My Drive, and the dashboard reads it from there when you sync with Google. Without it, copy ux0:data/VitaJPOverlay/history.csv with VitaShell (FTP or USB) to a folder and choose that folder.' },
-  { id: 'lasare', namn: 'Google Drive: ttu, yatsu, Hoshi Reader and Mokuro', text: 'Books and manga, through the folders these readers sync to Google Drive.', typ: 'mapp',
+  { id: 'lasare', namn: 'Book and manga readers', text: 'ttu, yatsu, Hoshi Reader and Mokuro, through the folders they sync to Google Drive.', typ: 'mapp',
     sokvag: { win: 'G:\\My Drive', mac: '~/Google Drive/My Drive', linux: '~/GoogleDrive' },
     hjalp: 'Needs Google Drive for desktop. Choose the top of your Drive, the folder that holds ttu-reader-data, Hoshi Reader or mokuro-reader.' },
-  { id: 'mokuro', namn: 'Mokuro without Google Drive', text: 'Manga read on reader.mokuro.app, from a file you download. Not needed if Mokuro syncs to Google Drive.', typ: 'fil' },
-  { id: 'mpv', namn: 'immersion-mpv', text: 'Anime and video watched in mpv with immersion-mpv.', typ: 'mapp', appdata: true,
+  { id: 'mokuro', namn: 'Mokuro without Google Drive', text: 'Manga read on reader.mokuro.app, from a file you download.', typ: 'fil' },
+  { id: 'mpv', namn: 'immersion-mpv', text: 'Anime and video watched in mpv.', typ: 'mapp', appdata: true,
     sokvag: { win: '%APPDATA%\\immersion-mpv', mac: '~/.config/immersion-mpv', linux: '~/.config/immersion-mpv' } },
-  { id: 'webb', namn: 'Netflix, YouTube and Twitch', text: 'Japanese video watched in the browser with the Immersion Web extension, and in the apps on an Android phone.', typ: 'drive' },
-  { id: 'lyssna', namn: 'Listening Practice', text: 'Japanese listening time and sentences from the Listening Practice app on an Android phone.', typ: 'drive' },
+  { id: 'webb', namn: 'Netflix, YouTube and Twitch', text: 'Japanese video in the browser and in the apps on an Android phone.', typ: 'drive' },
+  { id: 'lyssna', namn: 'Listening Practice', text: 'Japanese listening in the Listening Practice app on an Android phone.', typ: 'drive' },
+  { id: 'piyo', namn: 'Piyo', text: 'Practice with Piyo in Surasura: conversations, stories, writing and reviews.', typ: 'mapp',
+    sokvag: { win: '%USERPROFILE%\\Documents\\Surasura', mac: '~/Documents/Surasura', linux: '~/Documents/Surasura' },
+    hjalp: 'Choose the Surasura folder in Documents. Only the date, kind and length of each practice round are used.' },
   { id: 'garmin', namn: 'Garmin Connect', text: 'Sleep per night from your Garmin watch.', typ: 'garmin' },
-  { id: 'somn', namn: 'Sleep from a file', text: 'Hours of sleep per night from a CSV file, for watches other than Garmin.', typ: 'fil' }
+  { id: 'somn', namn: 'Sleep from a file', text: 'Hours per night from a CSV file, for other watches than Garmin.', typ: 'fil' }
 ];
 const MOKURO_RAD = "(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([localStorage.volumes]));a.download='mokuro-volumes.json';a.click()})()";
 const SPARRAD = SYS === 'win' || SYS === 'mac';
@@ -70,7 +74,6 @@ const appSokvag = k => S.kallor[k.id].sokvag || STD[k.id] || '';
 async function plats(k, fraga) {
   if (k.typ === 'garmin') return APP ? 'garmin' : null;
   if (k.typ === 'drive') return molnFinns() ? 'drive' : null;
-  if (k.typ === 'garmin') return r ? `<span class="status ok">✓ ${Object.keys(r.somn || {}).length} nights${last}</span>` : '<span class="status">Not fetched yet</span>';
   if (APP) {
     const p = appSokvag(k);
     if (!p) return null;
@@ -128,6 +131,7 @@ function las(k, p) {
   if (k.id === 'garmin') return lasGarmin(fragaNu);
   if (k.id === 'webb') return lasWebb(driveText);
   if (k.id === 'lyssna') return lasLyssna(driveText);
+  if (k.id === 'piyo') return lasPiyo(p);
   if (k.id === 'rubi') return lasRubi(p, o, molnFinns() ? driveText : null);
   return lasMpv(p);
 }
@@ -144,6 +148,8 @@ async function synka(fraga) {
   // Immersion Web is read from Drive even when the dashboard's own copy is not synced.
   const behoverToken = !APP && moln.finns && (medMoln || S.kallor.webb.pa || S.kallor.lyssna.pa || S.kallor.rubi.pa);
   const webbToken = behoverToken && (fraga || moln.harToken()) ? moln.begarToken().catch(e => e) : null;
+  // A phone has no ticks: with sync on it reads what the other apps put in Drive, and says nothing when there is none.
+  const sjalv = k => MOBIL && medMoln && k.typ === 'drive' && !S.kallor[k.id].pa;
   const fel = [];
   let lastes = 0, vantar = false;
   fragaNu = fraga;
@@ -152,21 +158,22 @@ async function synka(fraga) {
     // Permissions first, while the click still counts as a user gesture.
     const platser = {};
     for (const k of KALLOR) {
-      if (!S.kallor[k.id].pa) continue;
+      if (!S.kallor[k.id].pa && !sjalv(k)) continue;
       const p = await plats(k, fraga);
       if (p === 'vantar') { vantar = true; status[k.id] = { fel: 'Waiting for permission. Click sync to allow.' }; } else platser[k.id] = p;
     }
     for (const k of KALLOR) {
-      if (!S.kallor[k.id].pa || !(k.id in platser)) continue;
+      if (!(k.id in platser)) continue;
       if (!platser[k.id] && !(k.id === 'anki' && (APP || S.kallor.anki.lage === 'connect')) && !(k.drive && molnFinns())) continue;
       // Google may only ask to sign in after a click, so until then the last result read is shown.
       if ((k.typ === 'drive' || (k.drive && !platser[k.id])) && !APP && !webbToken) { status[k.id] = { fel: 'Press ↻ to fetch from Google Drive.' }; continue; }
       try {
         const r = await las(k, platser[k.id]);
-        await spara('resultat:' + k.id, { akt: r.akt, anki: r.anki, minade: r.minade, somn: r.somn, tid: Date.now(), har: true });
+        await spara('resultat:' + k.id, { akt: r.akt, anki: r.anki, minade: r.minade, somn: r.somn, tid: Date.now(), har: !sjalv(k) });
         status[k.id] = { ok: true, via: r.via };
         lastes++;
       } catch (e) {
+        if (sjalv(k)) continue;
         console.error(e);
         status[k.id] = { fel: e.message };
         fel.push(`${k.namn}: ${e.message}`);
@@ -267,23 +274,21 @@ async function visaBakgrund() {
 
 // ---- Setup and settings ----
 
+// What the row says about a ticked source: [class, text]. 'gor' means there is something left to do.
 async function kallStatus(k) {
   const o = S.kallor[k.id], r = await hamta('resultat:' + k.id), st = status[k.id];
-  if (st?.fel) return `<span class="status fel">${esc(st.fel)}</span>`;
-  const last = r ? ` · read ${klockslag(r.tid)}${st?.via ? ' through ' + st.via : ''}` : '';
-  if (k.id === 'anki' && o.lage === 'connect') return r ? `<span class="status ok">✓ AnkiConnect${last}</span>` : '<span class="status">Not read yet</span>';
-  if (k.typ === 'drive') return r ? `<span class="status ok">✓ Google Drive${last}</span>` : '<span class="status">Not read yet</span>';
-  if (APP) {
-    const p = appSokvag(k);
-    if (p) return `<span class="status ok">✓ <code>${esc(p)}</code>${last}</span>`;
-  } else {
-    const h = await hamta('handtag:' + k.id);
-    if (h) return `<span class="status ok">✓ ${esc(h.name)}${last}</span>`;
-  }
-  if (k.drive && r?.har) return `<span class="status ok">✓ Google Drive${last}</span>`;
-  if (r && !r.har) return `<span class="status ok">✓ From your other device · ${klockslag(r.tid)}</span>`;
-  if (APP && k.id === 'anki') return '<span class="status">No Anki folder found. AnkiConnect is used if Anki is open.</span>';
-  return `<span class="status">${k.typ === 'fil' ? 'No file chosen' : APP ? 'Not found in the usual place' : 'No folder chosen'}</span>`;
+  if (st?.fel) return ['fel', st.fel];
+  const last = r && `✓ Read ${klockslag(r.tid)}${st?.via ? ' through ' + st.via : ''}`;
+  if (r && !r.har) return ['ok', `✓ From your other device, ${klockslag(r.tid)}`];
+  if (!last && !APP && !MAPPAR && k.typ !== 'drive' && k.typ !== 'garmin' && !(k.id === 'anki' && o.lage === 'connect')) return ['gor', k.appdata ? 'Needs the Windows app' : 'This browser cannot read folders'];
+  if (k.typ === 'garmin') return !APP ? ['gor', 'Only the Windows app can read this'] : r ? ['ok', `${last} · ${Object.keys(r.somn || {}).length} nights`] : ['', 'You sign in at the next sync'];
+  if (last) return ['ok', last];
+  if (k.typ === 'drive' || (k.drive && molnFinns())) return molnFinns() ? ['', 'Fetched from Google Drive at the next sync'] : ['gor', 'Needs Google Drive'];
+  if (k.id === 'anki' && o.lage === 'connect') return ['', 'Anki must be open when you sync'];
+  if (APP ? appSokvag(k) : await hamta('handtag:' + k.id)) return ['', 'Read at the next sync'];
+  if (APP && k.id === 'anki') return ['', 'No Anki folder found. AnkiConnect is used if Anki is open'];
+  if (!APP && k.appdata && SPARRAD) return ['gor', 'Needs the Windows app'];
+  return ['gor', k.typ === 'fil' ? 'Choose the file' : 'Choose the folder'];
 }
 
 const sokvagRad = text => `<div class="sokvag">Folder: <code>${esc(text)}</code><button type="button" data-kopiera="${esc(text)}">Copy</button></div>`;
@@ -309,88 +314,121 @@ function filHjalp(k) {
   return `<p class="liten">One row per night with a <code>date</code> (or <code>datum</code>) column and an <code>hours</code> (or <code>timmar</code>) column. A <code>score</code> column is used too. Every sync reads the file again.</p>`;
 }
 
-async function kallKort(k) {
+// The screens of the Android app, which only it can open.
+const appLank = (vard, text) => `<a class="knapp tyst" href="intent://${vard}#Intent;scheme=immersiondashboard;package=io.github.mattias.immersiondashboard;end">${text}</a>`;
+
+// How to set the source up, and its options. Shown when the row is opened.
+async function kallDetalj(k) {
   const o = S.kallor[k.id];
+  const knapp = `<button type="button" class="knapp" data-valj="${k.id}">${k.typ === 'fil' ? 'Choose file' : APP && appSokvag(k) ? 'Choose another folder' : 'Choose folder'}</button>`;
   let val = '';
-  const connect = k.id === 'anki' && o.lage === 'connect';
-  const knapp = `<button type="button" class="knapp" data-valj="${k.id}">${k.typ === 'fil' ? 'Choose file' : APP ? 'Choose another folder' : 'Choose folder'}</button>`;
   if (k.typ === 'garmin') {
-    val += APP ? `<p class="liten">The first sync opens Garmin Connect's own sign-in page in a window. The dashboard never sees your password. It fetches every night Garmin has the first time, then only new nights.</p><div class="valrad">${await kallStatus(k)}${await hamta('resultat:garmin') ? '<button type="button" class="knapp tyst" id="garminOm">Fetch all nights again</button>' : ''}</div>`
-      : `<p class="varning">Garmin can only be read by the Windows app${molnFinns() ? ', which syncs it here through Google Drive' : ''}.</p>`;
+    val = APP ? `<p class="liten">The first sync opens Garmin Connect's own sign-in page in a window. The dashboard never sees your password. It fetches every night Garmin has the first time, then only new nights.</p>${await hamta('resultat:garmin') ? '<div class="valrad"><button type="button" class="knapp tyst" id="garminOm">Fetch all nights again</button></div>' : ''}`
+      : `<p class="liten">Garmin can only be read by the Windows app${molnFinns() ? ', which syncs it here through Google Drive' : ''}.</p>`;
+  } else if (k.typ === 'drive' && !molnFinns()) {
+    val = '<p class="liten">Needs Google Drive, which this copy of the dashboard has no client ID for.</p>';
   } else if (k.id === 'lyssna') {
-    val += molnFinns() ? `<p class="liten">Listening Practice sends nothing anywhere. On Android, the 旅の記録 app reads your Japanese listening from it, once you allow that, and uploads it to the same hidden app folder in your Drive. Open <a href="intent://listening#Intent;scheme=immersiondashboard;package=io.github.mattias.immersiondashboard;end">Listening Practice</a> in the app (also under its own icon) to allow it and connect Google Drive. The dashboard fetches it when you sync. If you do not use Listening Practice, leave this off.</p><div class="valrad">${await kallStatus(k)}</div>`
-      : '<p class="varning">Needs Google Drive, which this copy of the dashboard has no client ID for.</p>';
-  } else if (k.typ === 'drive') {
-    val += molnFinns() ? `<p class="liten">Install <a href="https://github.com/mattias/immersion-web" target="_blank" rel="noopener">Immersion Web</a> in Vivaldi, Chrome or Edge and sign in with Google there. It counts only time when the video plays with sound, and uploads Japanese watching to the same hidden app folder in your Drive. The dashboard fetches it when you sync.</p><p class="liten">On Android, the 旅の記録 app counts the YouTube, Netflix and Twitch apps too: open <a href="intent://watching#Intent;scheme=immersiondashboard;package=io.github.mattias.immersiondashboard;end">Watching</a> (also its own icon) and connect Google Drive there.</p><div class="valrad">${await kallStatus(k)}</div>`
-      : '<p class="varning">Needs Google Drive, which this copy of the dashboard has no client ID for.</p>';
-  } else if (connect) {
-    val += APP ? '<p class="liten">Anki must be open when you sync. Reviews of cards you have deleted are not included.</p>'
+    val = '<p class="liten">On your phone, open Watching in the 旅の記録 Android app and allow it to read Listening Practice. Your Japanese listening then reaches the dashboard through your own Google Drive.</p>';
+  } else if (k.id === 'webb') {
+    val = `<p class="liten"><b>On a computer:</b> install <a href="https://github.com/mattias/immersion-web" target="_blank" rel="noopener">Immersion Web</a> in Vivaldi, Chrome or Edge and sign in with Google there.</p>
+      <p class="liten"><b>On an Android phone:</b> open Watching in the 旅の記録 app and allow notification access.</p>
+      <p class="liten">Only Japanese video counts, and only while it plays. It reaches the dashboard through your own Google Drive.</p>`;
+  } else if (k.id === 'anki' && o.lage === 'connect') {
+    val = APP ? '<p class="liten">Anki must be open when you sync. Reviews of cards you have deleted are not included.</p>'
       : `<p class="liten">In Anki, open Tools → Add-ons → AnkiConnect → Config and add <code>"${esc(location.origin)}"</code> to <code>webCorsOriginList</code>, then restart Anki. Anki must be open when you sync. Reviews of deleted cards are not included.</p>`;
-    val += `<div class="falt"><label>AnkiConnect address<input type="url" data-k="anki.url" value="${esc(o.url)}"></label><label>API key (if you set one)<input type="text" data-k="anki.nyckel" value="${esc(o.nyckel)}"></label></div>
-      <div class="valrad">${await kallStatus(k)}</div>`;
-  } else if (APP) {
-    if (k.typ === 'fil') val += filHjalp(k);
-    else if (k.hjalp && !appSokvag(k)) val += `<p class="liten">${esc(k.hjalp)}</p>`;
-    val += `<div class="valrad">${await kallStatus(k)}${knapp}</div>`;
+    val += `<div class="falt"><label>AnkiConnect address<input type="url" data-k="anki.url" value="${esc(o.url)}"></label><label>API key (if you set one)<input type="text" data-k="anki.nyckel" value="${esc(o.nyckel)}"></label></div>`;
   } else if (!MAPPAR) {
-    val += `<p class="varning">This device cannot read folders. ${molnFinns() ? 'Turn on <b>Sync between devices</b> below to see what your computer read.' : 'Import a file exported from your computer under Settings.'}</p>`;
-  } else if (k.appdata && SPARRAD) {
-    val += `<p class="varning">Browsers may not open <code>${esc(k.sokvag[SYS])}</code>. Use the Windows app, which reads it directly${molnFinns() ? ' and syncs to this browser through Google Drive' : ''}.${k.id === 'anki' ? ' Or tick <i>Always use AnkiConnect</i> under Options.' : ''}</p>`;
-  } else if (k.typ === 'fil') {
-    val += `${filHjalp(k)}<div class="valrad">${knapp}${await kallStatus(k)}</div>`;
+    val = `<p class="liten">This browser cannot read folders. ${molnFinns() ? 'Turn on <b>Sync between devices</b> to see what your computer read.' : 'Import a file exported from your computer under Your data.'}</p>`;
+  } else if (!APP && k.appdata && SPARRAD) {
+    val = `<p class="liten">Browsers may not open <code>${esc(k.sokvag[SYS])}</code>. The <a href="${SLAPP}" target="_blank" rel="noopener">Windows app</a> reads it directly${molnFinns() ? ' and syncs to this browser through Google Drive' : ''}.${k.id === 'anki' ? ' Or tick <i>Always use AnkiConnect</i> here.' : ''}</p>`;
   } else {
-    val += `${k.hjalp ? `<p class="liten">${esc(k.hjalp)}</p>` : ''}${k.sokvag ? sokvagRad(k.sokvag[SYS]) : ''}
-      <div class="valrad">${knapp}${await kallStatus(k)}</div>`;
+    const p = APP ? appSokvag(k) : (await hamta('handtag:' + k.id))?.name;
+    if (k.typ === 'fil') val = filHjalp(k);
+    else if (k.hjalp && !p) val = `<p class="liten">${esc(k.hjalp)}</p>`;
+    if (p) val += `<div class="sokvag">${k.typ === 'fil' ? 'File' : 'Folder'}: <code>${esc(p)}</code></div>`;
+    else if (!APP && k.sokvag) val += sokvagRad(k.sokvag[SYS]);
+    val += `<div class="valrad">${knapp}</div>`;
   }
   const f = falt(k);
-  if (f) val += `<details><summary>Options</summary><div class="falt">${f}</div></details>`;
-  return `<div class="kalla ${o.pa ? 'pa' : ''}"><label><input type="checkbox" data-pa="${k.id}" ${o.pa ? 'checked' : ''}><b>${esc(k.namn)}</b><span class="liten">${esc(k.text)}</span></label><div class="detalj">${val}</div></div>`;
+  return val + (f ? `<div class="falt">${f}</div>` : '');
+}
+
+// Rows the user has opened or closed. A row with something left to do opens by itself.
+const oppna = new Map();
+async function kallKort(k) {
+  const pa = S.kallor[k.id].pa, [klass, text] = pa ? await kallStatus(k) : ['', ''];
+  const oppen = pa && (oppna.get(k.id) ?? klass === 'gor');
+  return `<div class="kalla ${pa ? 'pa' : ''}"><div class="kallrad"><label><input type="checkbox" data-pa="${k.id}" ${pa ? 'checked' : ''}><b>${esc(k.namn)}</b><span class="liten ${klass && 'status ' + klass}">${esc(text || k.text)}</span></label>
+    ${pa ? `<button type="button" class="fall" data-oppna="${k.id}" aria-expanded="${oppen}" aria-label="Options for ${esc(k.namn)}">Options</button>` : ''}</div>${oppen ? `<div class="detalj">${await kallDetalj(k)}</div>` : ''}</div>`;
+}
+
+const GRUPPER = [['学ぶ', 'Study', ['anki', 'piyo']], ['読む', 'Reading and games', ['lasare', 'mokuro', 'gsm', 'rubi']], ['聴く', 'Watching and listening', ['webb', 'mpv', 'lyssna']], ['眠る', 'Sleep', ['garmin', 'somn']]];
+async function kallLista() {
+  let ut = '';
+  for (const [j, n, ider] of GRUPPER) ut += `<h3>${j} <small>${n}</small></h3>${(await Promise.all(ider.map(id => kallKort(KALLOR.find(k => k.id === id))))).join('')}`;
+  return ut;
+}
+
+// A phone reads no folders. It shows what came from the computer, and what the Android app itself counts.
+async function telefonDel() {
+  const rader = [];
+  for (const k of KALLOR) {
+    const r = await hamta('resultat:' + k.id);
+    if (r) rader.push(`<li><span>${esc(k.namn)}</span><span class="liten">${klockslag(r.tid)}</span></li>`);
+  }
+  return `${ANDROID ? `<h3>この端末 <small>Counted on this phone</small></h3>
+    <div class="kalla"><p class="liten">The 旅の記録 app counts Japanese video while it plays in YouTube, Netflix and Twitch, and can read your listening from Listening Practice.</p>
+    <div class="valrad">${appLank('watching', 'Open Watching')}<a class="liten" href="${SLAPP}" target="_blank" rel="noopener">Get the app</a></div></div>` : ''}
+    ${rader.length ? `<h3>源 <small>What you see here</small></h3><ul class="last">${rader.join('')}</ul><p class="liten">The time is when each source was last read. Choose sources in the Windows app.</p>` : ''}`;
 }
 
 // Absolute, so the links also work in the Windows and Android apps.
-const SIDA = 'https://mattias.github.io/immersion-dashboard/';
+const SIDA = 'https://mattias.github.io/immersion-dashboard/', SLAPP = 'https://github.com/mattias/immersion-dashboard/releases/latest';
 const SIDOR = ['about', 'privacy', 'terms'].map((s, i) => `<a href="${SIDA}${s}.html" target="_blank" rel="noopener">${['About', 'Privacy', 'Terms'][i]}</a>`).join(' · ');
 
 async function molnKort() {
   if (!molnFinns()) return '';
   const inloggad = APP ? await invoke('google_inloggad') : moln.harToken();
-  const text = APP ? 'After each sync, a copy goes to a hidden app folder in your own Google Drive. Open the dashboard on your phone and turn this on there too, and it shows what this computer read.'
-    : 'Shows what your computer read. The Windows app puts a copy in a hidden app folder in your own Google Drive, and this device fetches it when you sync.';
-  return `<h3>端末の同期 <small>Sync between devices</small></h3>
-    <div class="kalla ${S.moln.pa ? 'pa' : ''}"><label><input type="checkbox" data-moln ${S.moln.pa ? 'checked' : ''}><b>Google Drive</b><span class="liten">${text} The dashboard sees nothing else in your Drive.</span></label>
-    <div class="detalj"><div class="valrad">${status.moln?.fel ? `<span class="status fel">${esc(status.moln.fel)}</span>` : `<span class="status ${S.moln.senast ? 'ok' : ''}">${S.moln.senast ? '✓ Synced ' + klockslag(S.moln.senast) + (status.moln?.kallor != null ? ` · ${status.moln.kallor} sources in Drive` : '') : inloggad ? 'Signed in' : 'You sign in with Google the first time you sync.'}</span>`}
-    ${APP && inloggad ? '<button type="button" class="knapp tyst" id="loggaUt">Sign out</button>' : ''}</div></div></div>`;
+  const text = APP ? 'Puts a copy in a hidden app folder in your own Google Drive, so your phone can show it.'
+    : 'Shows what your computer read, from a hidden app folder in your own Google Drive.';
+  const [klass, rad] = !S.moln.pa ? ['', text] : status.moln?.fel ? ['fel', status.moln.fel] : S.moln.senast ? ['ok', `✓ Synced ${klockslag(S.moln.senast)}`] : ['', inloggad ? 'Signed in' : `${text} You sign in with Google at the first sync.`];
+  return `<h3>同期 <small>Sync between devices</small></h3>
+    <div class="kalla ${S.moln.pa ? 'pa' : ''}"><div class="kallrad"><label><input type="checkbox" data-moln ${S.moln.pa ? 'checked' : ''}><b>Google Drive</b><span class="liten ${klass && 'status ' + klass}">${esc(rad)}</span></label>
+    ${APP && inloggad ? '<button type="button" class="fall" id="loggaUt">Sign out</button>' : ''}</div></div>`;
 }
 
 async function ritaDialog() {
-  const d = $('dialog'), forsta = !S.valkommen, rull = d.scrollTop;
-  const kort = (await Promise.all(KALLOR.map(kallKort))).join('');
-  const molnDel = await molnKort();
-  const var_ = APP ? 'on this computer' : 'in this browser';
+  const d = $('dialog'), forsta = !S.valkommen, rull = d.scrollTop, fokus = d.contains(document.activeElement) && document.activeElement.dataset;
+  const var_ = APP ? 'on this computer' : MOBIL ? 'on this phone' : 'in this browser';
+  const kallDel = MOBIL ? await telefonDel() : await kallLista(), molnDel = await molnKort();
+  const ingang = APP ? 'The apps found on this computer are already ticked. Untick any you do not want.'
+    : MOBIL ? 'Your computer reads your apps, and this phone shows the result. First turn on Google Drive in the Windows app and sync there. Then sign in with the same Google account here.'
+    : 'Tick the apps you use and show the dashboard where their data is.';
   d.innerHTML = `<form method="dialog" class="inre">
     <div class="korthuvud"><h2 id="dialogrubrik"><b>${forsta ? '旅の始まり' : '設定'}</b> ${forsta ? 'Welcome' : 'Settings'}</h2>${forsta ? '' : '<button class="pil" value="stang" aria-label="Close">×</button>'}</div>
-    ${forsta ? `<p class="ingress">This dashboard gathers the Japanese you read, play, watch and review from the apps you already use. Everything stays ${var_}${molnFinns() ? ', unless you turn on sync between devices' : ''}.</p>
-      <p>${APP ? 'The apps found on this computer are already ticked. Untick any you do not want.' : MOBIL ? 'On a phone the dashboard shows what your computer read.' : 'Tick the apps you use and show the dashboard where their data is.'} You can change this any time under the cog.</p>` : ''}
-    ${MOBIL ? molnDel : ''}
-    <h3>源 <small>Sources</small></h3>
-    ${kort}
-    ${MOBIL ? '' : molnDel}
-    <h3>背景 <small>Background</small></h3>
+    ${forsta ? `<p class="ingress">See all the Japanese you read, play, watch and study in one place. Everything stays ${var_}${molnFinns() ? ' and, if you turn it on, in your own Google Drive' : ''}.</p><p>${ingang}</p>` : ''}
+    ${MOBIL ? molnDel + kallDel : kallDel + molnDel}
+    <h3>目標 <small>Goal and background</small></h3>
+    <div class="falt"><label>Daily immersion goal (minutes)<input type="number" min="5" step="5" data-k="mal" value="${S.mal}"></label></div>
     <div class="bildval"><div class="miniatyr" style="${bildUrl ? `background-image:url('${bildUrl}')` : ''}"></div>
-      <div><p class="liten">Pick any picture you like. It stays on this device. Without one you get the night scene.</p>
-      <div class="valrad"><button type="button" class="knapp" id="valjBild">Choose image</button>${bildUrl ? '<button type="button" class="knapp tyst" id="taBortBild">Use the night scene</button>' : ''}</div></div></div>
-    <details ${forsta ? '' : 'open'}><summary style="margin-top:22px">Goal and advanced</summary><div class="falt">
-      <label>Daily immersion goal (minutes)<input type="number" min="5" step="5" data-k="mal" value="${S.mal}"></label>
+      <div><p class="liten">Any picture you like. It stays on this device.</p>
+      <div class="valrad"><button type="button" class="knapp tyst" id="valjBild">Choose image</button>${bildUrl ? '<button type="button" class="knapp tyst" id="taBortBild">Use the night scene</button>' : ''}</div></div></div>
+    ${MOBIL ? '' : `<details><summary>How reading time is counted</summary><div class="falt">
       <label>Pauses longer than this do not count (seconds)<input type="number" min="30" data-k="paus" value="${S.paus}"></label>
       <label>Highest believable reading speed (characters per hour)<input type="number" min="1000" step="1000" data-k="maxFart" value="${S.maxFart}"></label>
-    </div></details>
-    ${forsta ? '' : `<h3>記録 <small>Your data</small></h3>
-    <p class="liten">Export saves everything the dashboard has read as one JSON file. Import it on another device to bring your history along.</p>
-    <div class="valrad"><button type="button" class="knapp tyst" id="exportera">Export JSON</button><button type="button" class="knapp tyst" id="importera">Import JSON</button><button type="button" class="knapp tyst" id="raderaAllt">Erase everything</button></div>`}
+    </div></details>`}
+    <h3>記録 <small>Your data</small></h3>
+    ${forsta ? '<div class="valrad"><button type="button" class="knapp tyst" id="importera">I have an export file</button></div>'
+      : `<p class="liten">Export saves everything the dashboard has read as one file, for a backup or another device.</p>
+    <div class="valrad"><button type="button" class="knapp tyst" id="exportera">Export</button><button type="button" class="knapp tyst" id="importera">Import</button><button type="button" class="knapp tyst fara" id="raderaAllt">Erase everything</button></div>`}
+    <p class="liten sidor">${SIDOR}</p>
   </form>
-  <div class="fot"><span class="liten">${forsta ? '<button type="button" class="knapp tyst" id="importera">I have an export file</button>' : 'Changes are saved as you make them.'} ${SIDOR}</span>
-    <button type="button" class="knapp stor" id="klar">${forsta ? 'Start the journey' : 'Sync now'}</button></div>`;
+  <div class="fot"><span class="liten">${forsta ? 'You can change this any time under the cog.' : 'Changes are saved as you make them.'}</span>
+    <button type="button" class="knapp stor" id="klar">${forsta ? (MOBIL && S.moln.pa ? 'Sign in and start' : 'Start the journey') : 'Sync now'}</button></div>`;
   d.scrollTop = rull;
+  // Drawing again must not lose the place for someone using the keyboard.
+  const [namn, varde] = Object.entries(fokus || {})[0] || [];
+  if (namn) [...d.querySelectorAll(`[data-${namn}]`)].find(e => e.dataset[namn] === varde)?.focus({ preventScroll: true });
 }
 
 async function oppnaDialog() {
@@ -439,6 +477,7 @@ function kopplaDialog() {
       // Sources read from Google Drive need its sign-in script ready before the next click.
       if (t.checked && !APP && (kalla.drive || kalla.typ === 'drive')) moln.forbered();
       delete status[t.dataset.pa];
+      oppna.delete(t.dataset.pa);
       omrita = true;
     } else if ('moln' in t.dataset) {
       S.moln.pa = t.checked;
@@ -459,7 +498,10 @@ function kopplaDialog() {
     const t = e.target.closest('button');
     if (!t) return;
     try {
-      if (t.dataset.kopiera) {
+      if (t.dataset.oppna) {
+        oppna.set(t.dataset.oppna, t.getAttribute('aria-expanded') !== 'true');
+        await ritaDialog();
+      } else if (t.dataset.kopiera) {
         await navigator.clipboard.writeText(t.dataset.kopiera);
         t.textContent = 'Copied';
       } else if (t.dataset.valj) {
@@ -507,11 +549,13 @@ function kopplaDialog() {
 
 async function start() {
   S = await installningar();
+  const sparade = (await hamta('installningar'))?.kallor || {};
   if (APP) {
     STD = await invoke('standard');
     // First start: tick the apps found in their usual places.
-    if (!S.valkommen) for (const k of KALLOR) if (STD[k.id]) S.kallor[k.id].pa = true;
-  }
+    // A source that came with an update is ticked the same way.
+    for (const k of KALLOR) if (STD[k.id] && (!S.valkommen || !sparade[k.id])) S.kallor[k.id].pa = true;
+  } else if (!S.valkommen && MOBIL && moln.finns) S.moln.pa = true; // Without it a phone has nothing to show.
   kopplaDialog();
   $('synk').onclick = () => synka(true);
   $('installningar').onclick = oppnaDialog;

@@ -10,7 +10,7 @@
 </head>
 <body>
 <main>
-<header><img src="icons/logo-120.png" alt=""><h1>Privacy policy<small>Immersion Dashboard · last updated 3 November 2026</small></h1></header>
+<header><img src="icons/logo-120.png" alt=""><h1>Privacy policy<small>Immersion Dashboard · last updated 22 December 2026</small></h1></header>
 
 <p>This policy covers Immersion Dashboard (the web app at
 <a href="https://mattias.github.io/immersion-dashboard/">mattias.github.io/immersion-dashboard</a>,
@@ -23,6 +23,10 @@ receive, see, sell or share your data.</p>
   <li><b>Study data on your computer</b>, from the sources you turn on: Anki reviews, GameSentenceMiner,
     e-book and manga readers, immersion-mpv, Mokuro and a sleep file. It is read where it already is
     and never changed.</li>
+  <li><b>Piyo in Surasura</b> (optional): the files of your practice rounds are read, and the date, kind
+    and length of each round are kept. What you wrote in a round is not kept.</li>
+  <li><b>Listening Practice</b> (Android app, optional): if you allow it, the date, language, kind and
+    length of your listening in that app.</li>
   <li><b>Garmin Connect</b> (Windows app, optional): you sign in on Garmin's own page, and that page
     hands the app your nightly sleep hours and score. The app never sees your Garmin password.</li>
   <li><b>Immersion Web</b> (browser extension, optional): while Japanese video plays on Netflix,
@@ -36,14 +40,17 @@ receive, see, sell or share your data.</p>
 
 <h2>Google user data</h2>
 <p>Signing in with Google is optional and only needed for <b>Sync between devices</b>. The apps
-ask for one permission, <code>https://www.googleapis.com/auth/drive.appdata</code>, which gives
-access to a hidden folder in your Google Drive that only this app can use. They cannot see,
+ask for up to two permissions. <code>https://www.googleapis.com/auth/drive.appdata</code> gives
+access to a hidden folder in your Google Drive that only this app can use.
+<code>https://www.googleapis.com/auth/drive.file</code> gives access only to files this app's own
+tools made, and is used to read <code>rubi-history.csv</code> from Rubi Drive Sync. They cannot see,
 change or delete any other file in your Drive.</p>
 <ul>
   <li><b>What is accessed:</b> the app's own files in that folder:
     <code>immersion-dashboard.json</code> (what the dashboard read and its settings),
-    <code>immersion-web.json</code> (from the extension) and <code>immersion-phone.json</code>
-    (from the Android app).</li>
+    <code>immersion-web.json</code> (from the extension), <code>immersion-phone.json</code> and
+    <code>immersion-listening.json</code> (from the Android app), and <code>rubi-history.csv</code>
+    (from Rubi Drive Sync, in the folder Immersion Dashboard).</li>
   <li><b>How it is used:</b> only to show your own statistics on your own devices. The files go
     straight between your device and Google; they never pass through any server of ours.</li>
   <li><b>Sharing:</b> Google user data is not shared with, sold or transferred to anyone, not used

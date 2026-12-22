@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, State};
@@ -46,6 +46,14 @@ struct Post {
     kind: &'static str,
 }
 
+// The user's Documents folder, wherever Windows has it (it can be moved, for example to OneDrive). Set at start.
+static DOKUMENT: OnceLock<PathBuf> = OnceLock::new();
+
+// Piyo's practice rounds in Japanese. Nothing else of Surasura's is opened up.
+fn piyo() -> Option<PathBuf> {
+    DOKUMENT.get().map(|d| d.join("Surasura").join("User Files").join("ja").join("practice"))
+}
+
 fn appdata() -> Option<PathBuf> {
     std::env::var_os("APPDATA").map(PathBuf::from)
 }
@@ -71,6 +79,7 @@ fn standard_rotter() -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = appdata()
         .map(|a| ["Anki2", "GameSentenceMiner", "immersion-mpv"].iter().map(|n| a.join(n)).collect())
         .unwrap_or_default();
+    v.extend(piyo());
     v.extend(hitta_drive());
     v
 }
@@ -114,6 +123,7 @@ fn standard() -> Value {
         "anki": finns(appdata().map(|a| a.join("Anki2"))),
         "gsm": finns(appdata().map(|a| a.join("GameSentenceMiner"))),
         "mpv": finns(appdata().map(|a| a.join("immersion-mpv"))),
+        "piyo": finns(piyo()),
         "lasare": finns(hitta_drive()),
         "rubi": finns(hitta_drive().map(|d| d.join(VITAMAPP))),
         "google": GOOGLE_ID.is_some() && GOOGLE_HEMLIGHET.is_some(),
@@ -363,6 +373,7 @@ pub fn run() {
         .manage(Tillstand::default())
         .manage(garmin::Garmin::default())
         .setup(|app| {
+            if let Ok(d) = app.path().document_dir() { let _ = DOKUMENT.set(d); }
             let r = ladda_rotter(app.handle());
             *app.state::<Tillstand>().rotter.lock().unwrap() = r;
             let h = app.handle().clone();

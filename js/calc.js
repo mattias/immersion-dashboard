@@ -241,15 +241,27 @@ export function webbResultat(...texter) {
   });
   const serier = new Map();
   for (const p of entries) {
-    const titel = p.series || p.title || SAJTER[p.site] || p.site, k = p.date + '\u0000' + p.site + '\u0000' + titel;
+    // Shorts come from a new channel every few seconds, so a day of them is one title.
+    const titel = p.short ? 'YouTube Shorts' : p.series || p.title || SAJTER[p.site] || p.site, k = p.date + '\u0000' + p.site + '\u0000' + titel;
     if (!serier.has(k)) serier.set(k, { dag: p.date, kalla: SAJTER[p.site] || p.site, titel, c: 0, s: 0, e: new Set() });
     const s = serier.get(k);
     s.c += p.chars || 0;
     s.s += p.seconds || 0;
     if (Number.isInteger(p.episode) && p.seconds >= 60) s.e.add(p.episode);
   }
+  // Under half a minute from one channel is too little for a title of its own. Together it can be many minutes (Shorts in the
+  // YouTube app do not say that they are Shorts), so it is summed per site and day.
+  const korta = new Map();
+  for (const [k, s] of serier) {
+    if (s.s >= 30 || s.titel === 'YouTube Shorts') continue;
+    serier.delete(k);
+    const kk = s.dag + '\u0000' + s.kalla;
+    if (!korta.has(kk)) korta.set(kk, { dag: s.dag, kalla: s.kalla, titel: `Short clips on ${s.kalla}`, c: 0, s: 0, e: new Set() });
+    korta.get(kk).c += s.c;
+    korta.get(kk).s += s.s;
+  }
   const r = nyttResultat();
-  for (const s of serier.values()) r.lagg(s.dag, 'titta', s.titel, s.c, s.s / 60, s.kalla, [...s.e]);
+  for (const s of [...serier.values(), ...korta.values()]) r.lagg(s.dag, 'titta', s.titel, s.s >= 30 ? s.c : 0, s.s / 60, s.kalla, [...s.e]);
   return rent(r);
 }
 
@@ -266,6 +278,45 @@ export function lyssnaResultat(text) {
     if (sek <= 0) continue;
     r.lagg(p.date, 'lyssna', LYSSNA_TITLAR[p.kind] || p.kind, 0, sek / 60, 'Listening Practice');
   }
+  return rent(r);
+}
+
+// Piyo, Surasura's practice partner: one JSON file per round. The time follows Piyo's own rule (practice_rounds.py,
+// minutes_of): from start to end, each pause between two saves 20 minutes at most, a round 1 to 120 minutes. The day is the
+// one the round started. lyssnat: seconds of audio in a listening round, which is made on the computer and never ended.
+const PIYO_TITLAR = { chat: 'Conversation', produce: 'Saying your words', write: 'Writing', reading: 'Reading', passage: 'Reading', quiz: 'Vocabulary', recognize: 'Vocabulary',
+  cloze: 'Vocabulary', review: 'Reviewing mistakes', workout: 'Reviewing mistakes', dictation: 'Listening', listen: 'Listening', listening: 'Listening' };
+const RUNDA_MAX = 120, PAUS_MAX = 20;
+export function piyoMinuter(j, lyssnat = 0) {
+  const inom = min => Math.max(1, Math.min(RUNDA_MAX, avrunda(min, 0)));
+  if (j.round.kind === 'listening') {
+    // A dictation's lines: its own round counts the time.
+    if (String(j.round.title || '').toLowerCase().startsWith('dictation')) return 0;
+    return lyssnat ? inom(lyssnat / 60) : 0;
+  }
+  const nar = v => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : null; };
+  const start = nar(j.started);
+  let slut = nar(j.ended || j.saved);
+  if (start == null || slut == null || slut < start) return 0;
+  const sparat = [j.saved, ...['lines', 'notes', 'results'].flatMap(k => (j[k] || []).map(x => x?.at))].map(nar).filter(t => t != null && t >= start);
+  // Not closed: up to the last work within a round's time, not a save days later.
+  if (!j.ended) slut = Math.max(start, ...sparat.filter(t => t <= start + RUNDA_MAX * 6e4));
+  const tider = [...new Set([start, slut, ...sparat.filter(t => t <= slut)])].sort((a, b) => a - b);
+  let ms = slut - start;
+  if (tider.length > 2) ms = tider.slice(1).reduce((s, t, i) => s + Math.min(t - tider[i], PAUS_MAX * 6e4), 0);
+  return inom(ms / 6e4);
+}
+
+// rundor: [{ j, lyssnat }]. Rounds are summed per day and kind of practice.
+export function piyoResultat(rundor) {
+  const per = new Map();
+  for (const { j, lyssnat } of rundor) {
+    if (!j?.round || typeof j.round !== 'object' || !Number.isFinite(Date.parse(j.started || ''))) continue;
+    const m = piyoMinuter(j, lyssnat), dag = datum(new Date(j.started)), titel = PIYO_TITLAR[j.round.kind || 'produce'] || 'Other practice', k = dag + '\u0000' + titel;
+    if (m) per.set(k, { dag, titel, m: (per.get(k)?.m || 0) + m });
+  }
+  const r = nyttResultat();
+  for (const p of per.values()) r.lagg(p.dag, 'ova', p.titel, 0, p.m, 'Piyo');
   return rent(r);
 }
 

@@ -1,6 +1,6 @@
 // Reads each source into a result of the form { akt, anki, minade }.
 // Folders come in through a small adapter (see mapp() in store.js and tools/nodedir.mjs), so the same code runs in Node.
-import { ankiDagar, minadeDagar, gsmResultat, ttuResultat, hoshiResultat, mokuroResultat, mpvResultat, webbResultat, lyssnaResultat, rubiResultat, somnResultat, nyttResultat, rent } from './calc.js';
+import { ankiDagar, minadeDagar, gsmResultat, ttuResultat, hoshiResultat, mokuroResultat, mpvResultat, webbResultat, lyssnaResultat, rubiResultat, piyoResultat, somnResultat, nyttResultat, rent } from './calc.js';
 import { oppna, rader } from './sqlite.js';
 
 const vanta = ms => new Promise(ok => setTimeout(ok, ms));
@@ -138,6 +138,36 @@ export async function lasMpv(dir) {
     await vanta(1000);
   }
   throw new Kallfel('No stats.jsonl here. Choose the immersion-mpv folder.');
+}
+
+// Piyo: the practice folder in Surasura's data, or any folder above it. Only the round files are read, not the profile
+// or the notes beside them, and only when and how long each round was is kept.
+const PIYO_RUNDA = /^\d{8}-\d{6}-[0-9a-f]{8}\.json$/;
+async function ljudlangd(dir, id) {
+  const rader = await (await dir.dir(id))?.dir('lines');
+  let s = 0;
+  for (const e of rader ? await rader.entries() : []) {
+    if (!e.name.endsWith('.wav')) continue;
+    const b = await (await rader.file(e.name)).arrayBuffer();
+    // Bytes per second stand at byte 28 of a WAV file, after 44 bytes of header comes the sound.
+    if (b.byteLength > 44) s += (b.byteLength - 44) / (new DataView(b).getUint32(28, true) || Infinity);
+  }
+  return s;
+}
+export async function lasPiyo(dir) {
+  for (const n of ['User Files', 'ja', 'practice']) dir = await dir.dir(n) || dir;
+  const namn = (await dir.entries()).filter(e => e.kind === 'file' && PIYO_RUNDA.test(e.name)).map(e => e.name).sort();
+  if (!namn.length) throw new Kallfel('No practice rounds here. Choose the Surasura folder in Documents, and keep practice rounds turned on in Surasura\'s settings.');
+  const rundor = [];
+  for (let i = 0; i < namn.length; i += 25) {
+    rundor.push(...await Promise.all(namn.slice(i, i + 25).map(async n => {
+      let j;
+      // A round being saved right now is read at the next sync.
+      try { j = JSON.parse(await text(await dir.file(n))); } catch { return {}; }
+      return { j, lyssnat: j?.round?.kind === 'listening' ? await ljudlangd(dir, n.slice(0, -5)) : 0 };
+    })));
+  }
+  return piyoResultat(rundor);
 }
 
 // Netflix, YouTube and Twitch: the files the Immersion Web extension and the Android app put in the dashboard's app folder

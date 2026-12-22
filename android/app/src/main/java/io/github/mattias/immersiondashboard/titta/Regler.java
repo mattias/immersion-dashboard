@@ -121,9 +121,19 @@ public final class Regler {
     }
 
     private static final String[] SAJTER = { "youtube", "YouTube", "netflix", "Netflix", "twitch", "Twitch", "ytmusic", "YouTube Music" };
-    private static String sajtNamn(String s) {
+    static String sajtNamn(String s) {
         for (int i = 0; i < SAJTER.length; i += 2) if (SAJTER[i].equals(s)) return SAJTER[i + 1];
         return s;
+    }
+
+    /** Whole minutes of Japanese on one day. */
+    public static long minuterIdag(JSONObject poster, JSONObject val, String dag) {
+        double sek = 0;
+        for (Iterator<String> it = poster.keys(); it.hasNext(); ) {
+            JSONObject p = poster.optJSONObject(it.next());
+            if (p != null && dag.equals(p.optString("dag")) && Boolean.TRUE.equals(arJapansk(p, val))) sek += p.optDouble("sek");
+        }
+        return Math.round(sek / 60);
     }
 
     private static double tiondel(double x) { return Math.round(x * 10) / 10.0; }

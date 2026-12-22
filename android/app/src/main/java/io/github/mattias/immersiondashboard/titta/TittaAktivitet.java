@@ -1,6 +1,7 @@
 package io.github.mattias.immersiondashboard.titta;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
@@ -11,6 +12,7 @@ import android.content.IntentFilter;
 import android.content.IntentSender;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -32,7 +34,6 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executors;
 
@@ -59,6 +60,7 @@ public class TittaAktivitet extends Activity {
         lista.setPadding(p, p, p, p);
         ScrollView s = new ScrollView(this);
         s.setFitsSystemWindows(true);
+        s.setBackgroundColor(SIDA);
         s.addView(lista);
         setContentView(s);
         // For the notification when an update of the app is out.
@@ -83,13 +85,42 @@ public class TittaAktivitet extends Activity {
 
     private int dp(int x) { return Math.round(x * getResources().getDisplayMetrics().density); }
 
-    private TextView text(CharSequence t, float storlek, boolean fet) {
+    // The dashboard's colours.
+    private static final int SIDA = 0xFF0B1020, KORT = 0xFF161D31, KANT = 0x33D6DEFF, GULD = 0xFFDCC08A, TEXT = 0xFFEEF1F8, DOV = 0xFF9AA3B8, OK = 0xFF7FD4B0, FEL = 0xFFF0A08F;
+    private LinearLayout kort;
+    private boolean visaAlla, visaRapport;
+
+    /** A heading, and under it the card that the following texts and buttons go into. */
+    private void rubrik(String t) {
+        TextView v = new TextView(this);
+        v.setText(t);
+        v.setTextSize(15);
+        v.setTextColor(GULD);
+        v.setTypeface(Typeface.DEFAULT_BOLD);
+        v.setPadding(dp(4), dp(18), 0, dp(8));
+        lista.addView(v);
+        nyttKort();
+    }
+
+    private void nyttKort() {
+        kort = new LinearLayout(this);
+        kort.setOrientation(LinearLayout.VERTICAL);
+        kort.setPadding(dp(16), dp(10), dp(16), dp(10));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(KORT);
+        g.setCornerRadius(dp(14));
+        g.setStroke(dp(1), KANT);
+        kort.setBackground(g);
+        lista.addView(kort);
+    }
+
+    private TextView text(CharSequence t, float storlek, int farg) {
         TextView v = new TextView(this);
         v.setText(t);
         v.setTextSize(storlek);
-        if (fet) v.setTypeface(Typeface.DEFAULT_BOLD);
-        v.setPadding(0, dp(6), 0, dp(6));
-        lista.addView(v);
+        v.setTextColor(farg);
+        v.setPadding(0, dp(4), 0, dp(4));
+        kort.addView(v);
         return v;
     }
 
@@ -98,7 +129,7 @@ public class TittaAktivitet extends Activity {
         k.setText(t);
         k.setAllCaps(false);
         k.setOnClickListener(l);
-        lista.addView(k);
+        kort.addView(k);
     }
 
     private boolean harAtkomst() {
@@ -106,89 +137,106 @@ public class TittaAktivitet extends Activity {
         return s != null && s.contains(new ComponentName(this, TittaTjanst.class).flattenToString());
     }
 
+    private static CharSequence sedan(long t) { return DateUtils.getRelativeTimeSpanString(t); }
+
     private void rita() {
         lista.removeAllViews();
         Logg l = Logg.av(this);
         String[] ny = Uppdatering.vantar(this);
         if (ny != null) {
-            text("Update available: " + ny[0], 17, true).setTextColor(0xFF81C784);
-            if (nedladdning >= 0) text("Downloading… Android asks you to install it when it's done.", 13, false);
+            rubrik("Update available: " + ny[0]);
+            if (nedladdning >= 0) text("Downloading… Android asks you to install it when it's done.", 14, TEXT);
             else {
-                text("You have " + Uppdatering.version(this) + ". If Android asks, allow installing apps from Immersion Dashboard.", 13, false);
+                text("You have " + Uppdatering.version(this) + ". If Android asks, allow installing apps from Immersion Dashboard.", 14, TEXT);
                 knapp("Update now", v -> { nedladdning = Uppdatering.ladda(this, ny[0], ny[1]); rita(); });
             }
         }
-        text("Watching on this phone", 22, true);
-        text("Counts Japanese video, music and podcasts while they play in YouTube, YouTube Music, Netflix and Twitch, and uploads it to the dashboard's hidden app folder in "
-            + "Google Drive. The dashboard shows it under Netflix, YouTube and Twitch after the next sync.", 14, false);
+        long senast = l.drive.optLong("senast");
+        String fel = l.drive.optString("fel");
+        // A successful upload is the proof of a connection; an error after it means it no longer works.
+        boolean atkomst = harAtkomst(), ansluten = senast > 0 && fel.isEmpty();
 
-        text("1. Notification access", 17, true);
-        if (harAtkomst()) text("On. Only media sessions are read: what plays, not your notifications.", 14, false);
-        else {
-            text("Needed to see what other apps play. No notifications are read.", 14, false);
+        rubrik("Japanese video on this phone");
+        if (atkomst) {
+            text(Regler.minuterIdag(l.kopia()[0], l.kopia()[1], Logg.idag()) + " min today", 28, TEXT);
+            text("Counted while YouTube, YouTube Music, Netflix or Twitch plays.", 13, DOV);
+        } else {
+            text("Allow notification access", 17, TEXT);
+            text("Android needs it to let this app see what other apps play. Your notifications are not read.", 14, DOV);
             knapp("Allow notification access", v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
             if (Build.VERSION.SDK_INT >= 33) {
-                text("If the switch is greyed out: open App info, tap ⋮ and choose Allow restricted settings, then try again.", 13, false);
+                text("Is the switch greyed out? Open App info, tap ⋮, choose Allow restricted settings and try again.", 13, DOV);
                 knapp("Open App info", v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))));
             }
         }
 
-        text("2. Google Drive", 17, true);
-        long senast = l.drive.optLong("senast");
-        String fel = l.drive.optString("fel");
-        // A successful upload is the proof of a connection; an error after it means it no longer works.
-        boolean ansluten = senast > 0 && fel.isEmpty();
-        if (ansluten) text("✓ Connected. Last upload " + DateUtils.getRelativeTimeSpanString(senast) + ".", 14, false).setTextColor(0xFF81C784);
-        else text(senast > 0 ? "Last upload " + DateUtils.getRelativeTimeSpanString(senast) + "." : "Not connected.", 14, false);
-        if (!fel.isEmpty()) text(fel, 13, false).setTextColor(0xFFE57373);
-        knapp(ansluten ? "Connect again" : "Connect Google Drive", v -> anslut());
-        knapp("Upload now", v -> ladda());
-
-        text("3. Channels and shows, last 30 days", 17, true);
-        text("Titles or channels with kana or kanji count by themselves. Tap a row to choose: Japanese, not Japanese, or automatic.", 13, false);
-        for (final Rad r : rader(l)) {
-            TextView v = text(r.text(), 15, false);
-            v.setPadding(0, dp(10), 0, dp(10));
-            v.setOnClickListener(x -> {
-                // Automatic → Japanese → Not Japanese → automatic.
-                Logg.av(this).valj(r.nyckel, r.val == null ? Boolean.TRUE : r.val ? Boolean.FALSE : null);
-                rita();
-            });
+        rubrik("Google Drive");
+        if (ansluten) {
+            text("✓ Uploaded " + sedan(senast), 14, OK);
+            knapp("Upload now", v -> ladda());
+        } else {
+            text(fel.isEmpty() ? "Connect once, and what this phone counts shows up in the dashboard at its next sync." : fel, 14, fel.isEmpty() ? DOV : FEL);
+            if (senast > 0) text("Last upload " + sedan(senast), 13, DOV);
+            knapp(senast > 0 ? "Connect again" : "Connect Google Drive", v -> anslut());
+            if (senast > 0) knapp("Try the upload again", v -> ladda());
         }
 
         lyssna(l);
 
-        text("What the apps report", 17, true);
-        JSONObject s = l.senaste;
-        if (s.length() == 0) text("Nothing yet. Play something in YouTube, YouTube Music, Netflix or Twitch.", 13, false);
-        for (Iterator<String> it = s.keys(); it.hasNext(); ) {
-            String k = it.next();
-            text(k + "\n" + s.optString(k), 12, false).setTypeface(Typeface.MONOSPACE);
+        // Shorts bring a new channel every few seconds, so channels under a minute are folded away.
+        List<Rad> alla = rader(l), rader = new ArrayList<>();
+        for (Rad r : alla) if (visaAlla || r.val != null || r.sek >= 60) rader.add(r);
+        rubrik("Channels and shows, last 30 days");
+        text("Japanese is recognised by kana or kanji in the title or channel. Netflix does not say, so choose there. Tap a row to change it.", 13, DOV);
+        for (final Rad r : rader) {
+            text(r.namn, 15, TEXT).setPadding(0, dp(12), 0, 0);
+            text(r.text(), 13, r.ja() ? OK : DOV).setPadding(0, 0, 0, dp(8));
+            for (int n = kort.getChildCount() - 2; n < kort.getChildCount(); n++) kort.getChildAt(n).setOnClickListener(x -> valj(r));
         }
+        if (alla.isEmpty()) text("Nothing yet. Play something in one of the apps.", 14, TEXT);
+        if (alla.size() > rader.size()) knapp("Show " + (alla.size() - rader.size()) + " more under a minute", v -> { visaAlla = true; rita(); });
+
+        rubrik("Troubleshooting");
+        if (!visaRapport) knapp("Show what the apps report", v -> { visaRapport = true; rita(); });
+        else {
+            JSONObject s = l.senaste;
+            if (s.length() == 0) text("Nothing yet. Play something in one of the apps.", 13, DOV);
+            for (Iterator<String> it = s.keys(); it.hasNext(); ) {
+                String k = it.next();
+                text(k + "\n" + s.optString(k), 12, TEXT).setTypeface(Typeface.MONOSPACE);
+            }
+        }
+    }
+
+    private void valj(Rad r) {
+        new AlertDialog.Builder(this).setTitle(r.namn)
+            .setSingleChoiceItems(new String[] { "Automatic", "Japanese", "Not Japanese" }, r.val == null ? 0 : r.val ? 1 : 2, (d, n) -> {
+                Logg.av(this).valj(r.nyckel, n == 0 ? null : (Boolean) (n == 1));
+                d.dismiss();
+                rita();
+            }).setNegativeButton("Cancel", null).show();
     }
 
     /** Listening Practice: optional. The dashboard reads its statistics once the user allows it, and uploads them like the rest. */
     private void lyssna(Logg l) {
-        text("4. Listening Practice (optional)", 17, true);
-        text("If you use the Listening Practice app, the dashboard can read how much Japanese you have listened to in it and upload it to the same app folder. "
-            + "Listening Practice sends nothing itself, and nothing is read until you allow it here.", 13, false);
+        rubrik("Listening Practice (optional)");
         if (!Lyssna.installerad(this)) {
-            text("Listening Practice 0.11.0 or newer is not installed on this phone.", 14, false);
+            text("Counts your Japanese listening in the Listening Practice app, version 0.11.0 or newer. It is not installed on this phone.", 14, DOV);
             return;
         }
         if (!Lyssna.tillat(this)) {
+            text("The dashboard can count your Japanese listening there. Nothing is read until you allow it.", 14, DOV);
             knapp("Allow reading Listening Practice", v -> requestPermissions(new String[] { Lyssna.PERMISSION }, TILLSTAND));
             if (l.drive.optBoolean("lnekad")) {
-                text("Android did not ask. If this app was installed before Listening Practice, uninstall and install this app again, then allow it.", 13, false);
+                text("Android did not ask. If this app was installed before Listening Practice, uninstall and install this app again, then allow it.", 13, DOV);
             }
             return;
         }
         long senast = l.drive.optLong("lsenast");
         String fel = l.drive.optString("lfel");
-        if (senast > 0 && fel.isEmpty()) text("✓ Allowed. Last upload " + DateUtils.getRelativeTimeSpanString(senast) + ".", 14, false).setTextColor(0xFF81C784);
-        else text("Allowed." + (senast > 0 ? " Last upload " + DateUtils.getRelativeTimeSpanString(senast) + "." : ""), 14, false);
-        if (!fel.isEmpty()) text(fel, 13, false).setTextColor(0xFFE57373);
-        knapp("Upload Listening Practice now", v -> laddaLyssna());
+        if (!fel.isEmpty()) text(fel, 14, FEL);
+        else text(senast > 0 ? "✓ Uploaded " + sedan(senast) : "✓ Allowed", 14, OK);
+        knapp("Upload now", v -> laddaLyssna());
     }
 
     @Override public void onRequestPermissionsResult(int kod, String[] rattigheter, int[] resultat) {
@@ -211,10 +259,10 @@ public class TittaAktivitet extends Activity {
         String nyckel, sajt, namn;
         Boolean val, auto;
         double sek;
+        boolean ja() { return val != null ? val : Boolean.TRUE.equals(auto); }
         String text() {
-            boolean ja = val != null ? val : Boolean.TRUE.equals(auto);
-            String hur = val != null ? (val ? "Japanese (your choice)" : "Not Japanese (your choice)") : ja ? "Japanese (automatic)" : "Not counted (tap if Japanese)";
-            return String.format(Locale.ROOT, "%s %s · %s\n%d min · %s", ja ? "✓" : "·", sajt, namn, Math.round(sek / 60), hur);
+            String hur = val != null ? (val ? "Japanese, your choice" : "Not Japanese, your choice") : ja() ? "Japanese" : "Not counted";
+            return Regler.sajtNamn(sajt) + " · " + (sek < 60 ? Math.round(sek) + " s" : Math.round(sek / 60) + " min") + " · " + hur;
         }
     }
 

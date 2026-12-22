@@ -61,6 +61,7 @@ Windows, use the Windows app.
 | **immersion-mpv** | Anime and video watched in mpv | `%APPDATA%\immersion-mpv` |
 | **Netflix, YouTube and Twitch** | Japanese video on Netflix, YouTube and Twitch | The [Immersion Web](https://github.com/mattias/immersion-web) browser extension, and **Watching** in the Android app for the YouTube, YouTube Music, Netflix and Twitch apps, both through the app folder in your Google Drive |
 | **Listening Practice** | Japanese listening time from the [Listening Practice](https://github.com/mattias/anki-listening-practice) Android app, per kind of source (Anki cards, videos, songs, sound training) | **Listening Practice** in the Android app: you allow it once, and it uploads the numbers through the app folder in your Google Drive. Optional, and Listening Practice works the same without it |
+| **Piyo** | Practice with Piyo, the practice partner in Surasura: minutes per day and kind (conversation, reading, vocabulary, writing, listening, reviews) | `Documents\Surasura\User Files\ja\practice` |
 | **Garmin Connect** | Sleep: hours and score per night | Signing in to Garmin Connect, Windows app only |
 | **Sleep from a file** | Hours and score per night | A CSV file, see below |
 
@@ -120,6 +121,9 @@ column, an `hours` (or `timmar`) column and optionally `score`, `bedtime` and `w
   Runs of skipped text count nothing. So pauses never count whole, and the pause limit is not used.
 - Mokuro page turns count new characters only, so paging back and forth does not add text.
 - immersion-mpv rows are increments and are summed per file and day.
+- Piyo's minutes follow Piyo's own rule: from the start of a round to its end, pauses of at most 20 minutes, 1 to 120
+  minutes per round. Only the date, kind and length of each round are kept.
+- YouTube Shorts are one title per day. Other video under half a minute from one channel is summed as short clips.
 - Immersion Web counts only time when the video plays with sound and no ad runs, and only videos
   it knows are Japanese. Videos are summed per channel (YouTube, Twitch) or show (Netflix) and day.
 - Anki's day changes at 04:00. Everything else uses midnight.

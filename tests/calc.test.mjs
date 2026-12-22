@@ -1,7 +1,7 @@
 process.env.TZ = 'Europe/Stockholm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { avrunda, norm, dagMedByte, kombinera, ankiDagar, gsmResultat, mokuroResultat, mokuroTitel, mpvResultat, webbResultat, lyssnaResultat, rubiResultat, rubiTecken, csvRader, nyttResultat, rent, ttuResultat, hoshiResultat } from '../js/calc.js';
+import { avrunda, norm, dagMedByte, kombinera, ankiDagar, gsmResultat, mokuroResultat, mokuroTitel, mpvResultat, webbResultat, lyssnaResultat, rubiResultat, piyoMinuter, piyoResultat, rubiTecken, csvRader, nyttResultat, rent, ttuResultat, hoshiResultat } from '../js/calc.js';
 
 const ms = s => new Date(s).getTime();
 
@@ -110,6 +110,40 @@ test('Immersion Web entries are summed per site and series', () => {
   const d = kombinera([r, mpvResultat(JSON.stringify({ date: '2026-11-03', file: 'f.mkv', title: 'Frieren', anilist_id: 1, seconds: 600, chars: 100, episode: 3 }))]);
   assert.deepEqual(d['2026-11-03'].akt.map(a => [a.t, a.s]), [['Frieren', 'Netflix'], ['ANNnewsCH', 'YouTube']]);
   assert.throws(() => webbResultat('{"app":"something else"}'));
+});
+
+test('Shorts are one title a day, and scraps from many channels are summed instead of dropped', () => {
+  const e = (series, seconds, x = {}) => ({ date: '2026-12-22', site: 'youtube', id: series, series, title: series, episode: null, seconds, active: seconds, chars: 0, ...x });
+  const fil = entries => JSON.stringify({ app: 'immersion-phone', version: 1, entries });
+  assert.deepEqual(webbResultat(fil([e('猫', 20, { short: true }), e('犬', 25, { short: true }), e('鳥', 45, { short: true })])).akt, [['2026-12-22', 'titta', 'YouTube Shorts', 0, 1.5, 'YouTube']]);
+  // The phone cannot tell a Short from another video.
+  assert.deepEqual(webbResultat(fil([e('猫', 20), e('犬', 25), e('長い動画', 300)])).akt,
+    [['2026-12-22', 'titta', '長い動画', 0, 5, 'YouTube'], ['2026-12-22', 'titta', 'Short clips on YouTube', 0, 0.75, 'YouTube']]);
+  assert.deepEqual(webbResultat(fil([e('猫', 20)])).akt, []);
+});
+
+test('Piyo rounds use the same minutes as Piyo', () => {
+  const t = (h, m, s = 0) => `2026-12-21T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  const j = (x, kind = 'chat') => ({ round: { kind }, started: t(10, 0), saved: t(10, 12), lines: [], notes: [], results: [], ...x });
+  assert.equal(piyoMinuter(j({ ended: t(10, 12) })), 12);
+  assert.equal(piyoMinuter(j({ saved: t(10, 0, 5), ended: t(10, 0, 5) })), 1);
+  // A pause between two saves counts 20 minutes at most, and a round 120.
+  assert.equal(piyoMinuter(j({ saved: t(11, 10), ended: t(11, 10), lines: [{ at: t(10, 5) }] })), 25);
+  assert.equal(piyoMinuter(j({ saved: t(15, 0), ended: t(15, 0) })), 120);
+  // Never closed: up to the last work within two hours, not the save the day after.
+  assert.equal(piyoMinuter(j({ saved: '2026-12-22T09:00:00', results: [{ at: t(10, 8) }] })), 8);
+  assert.equal(piyoMinuter(j({ saved: null })), 0);
+  // Listening: the length of the sound. The lines of a dictation are counted by the dictation itself.
+  assert.equal(piyoMinuter(j({}, 'listening'), 150), 2);
+  assert.equal(piyoMinuter(j({}, 'listening')), 0);
+  assert.equal(piyoMinuter({ ...j({}), round: { kind: 'listening', title: 'Dictation 3' } }, 150), 0);
+});
+
+test('Piyo rounds are summed per day and kind of practice, on the day they started', () => {
+  const j = (started, ended, kind) => ({ j: { round: { kind }, started, saved: ended, ended } });
+  const r = piyoResultat([j('2026-12-21T10:00:00', '2026-12-21T10:10:00', 'cloze'), j('2026-12-21T11:00:00', '2026-12-21T11:05:00', 'quiz'),
+    j('2026-12-21T23:55:00', '2026-12-22T00:10:00', 'chat'), j('2026-12-22T08:00:00', '2026-12-22T08:03:00', 'something new'), {}, { j: { round: 'x' } }]);
+  assert.deepEqual(r.akt, [['2026-12-21', 'ova', 'Vocabulary', 0, 15, 'Piyo'], ['2026-12-21', 'ova', 'Conversation', 0, 15, 'Piyo'], ['2026-12-22', 'ova', 'Other practice', 0, 3, 'Piyo']]);
 });
 
 test('Listening Practice statistics: Japanese only, one title per kind, seconds become minutes', () => {
