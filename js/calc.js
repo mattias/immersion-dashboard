@@ -249,8 +249,8 @@ export function webbResultat(...texter) {
     s.s += p.seconds || 0;
     if (Number.isInteger(p.episode) && p.seconds >= 60) s.e.add(p.episode);
   }
-  // Under half a minute from one channel is too little for a title of its own. Together it can be many minutes (Shorts in the
-  // YouTube app do not say that they are Shorts), so it is summed per site and day.
+  // Under half a minute from one channel is too little for a title of its own. Together it can be many minutes, for
+  // example of Shorts in an app that does not mark them, so it is summed per site and day.
   const korta = new Map();
   for (const [k, s] of serier) {
     if (s.s >= 30 || s.titel === 'YouTube Shorts') continue;

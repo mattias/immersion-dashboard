@@ -116,7 +116,7 @@ test('Shorts are one title a day, and scraps from many channels are summed inste
   const e = (series, seconds, x = {}) => ({ date: '2026-12-22', site: 'youtube', id: series, series, title: series, episode: null, seconds, active: seconds, chars: 0, ...x });
   const fil = entries => JSON.stringify({ app: 'immersion-phone', version: 1, entries });
   assert.deepEqual(webbResultat(fil([e('猫', 20, { short: true }), e('犬', 25, { short: true }), e('鳥', 45, { short: true })])).akt, [['2026-12-22', 'titta', 'YouTube Shorts', 0, 1.5, 'YouTube']]);
-  // The phone cannot tell a Short from another video.
+  // Entries from the phone have no mark for Shorts.
   assert.deepEqual(webbResultat(fil([e('猫', 20), e('犬', 25), e('長い動画', 300)])).akt,
     [['2026-12-22', 'titta', '長い動画', 0, 5, 'YouTube'], ['2026-12-22', 'titta', 'Short clips on YouTube', 0, 0.75, 'YouTube']]);
   assert.deepEqual(webbResultat(fil([e('猫', 20)])).akt, []);
